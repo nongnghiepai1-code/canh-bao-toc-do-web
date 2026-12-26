@@ -30,7 +30,7 @@ function segment(p,a,b){
 }
 /* dữ liệu đóng sẵn trong app (web/routes.js): các tuyến hay chạy quanh Đắk Lắk, có ngay cả khi mất sóng */
 const PACK=(()=>{
-  const C=.02,grid={ways:new Map(),main:new Map(),areas:new Map()};
+  const C=.02,grid={ways:new Map(),main:new Map(),areas:new Map(),spots:new Map()};
   const pairs=f=>{const g=[];for(let i=0;i<f.length;i+=2)g.push([f[i],f[i+1]]);return g};
   const add=(m,g,v)=>{const keys=new Set();for(let i=1;i<g.length;i++){const [a,b]=g[i-1],[c,d]=g[i];
     for(let x=Math.floor(Math.min(a,c)/C);x<=Math.floor(Math.max(a,c)/C);x++)for(let y=Math.floor(Math.min(b,d)/C);y<=Math.floor(Math.max(b,d)/C);y++)keys.add(x+','+y)}
@@ -39,6 +39,7 @@ const PACK=(()=>{
   for(const [f,b,one,c] of R_.ways){const g=pairs(c);add(grid.ways,g,{f:f||null,b:b||null,one:!!one,g})}
   for(const [type,one,lanes,c] of R_.main){const g=pairs(c);add(grid.main,g,{type,one:!!one,lanes,g})}
   for(const c of R_.areas){const g=pairs(c);add(grid.areas,g,g)}
+  for(const [type,lat,lng] of R_.spots||[]){const k=Math.floor(lat/C)+','+Math.floor(lng/C);(grid.spots.get(k)||grid.spots.set(k,[]).get(k)).push({type,id:'r'+lat+','+lng,lat,lng})}
   return(kind,p)=>{const out=new Set(),x=Math.floor(p.lat/C),y=Math.floor(p.lng/C);
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const v of grid[kind].get((x+i)+','+(y+j))||[])out.add(v);
     return[...out]};
@@ -111,15 +112,16 @@ async function loadNear(){
   nearBusy=true;nearTry=Date.now();
   const at={lat:S.lat,lng:S.lng},a=`(around:1200,${at.lat},${at.lng})`;
   try{
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};node[highway=traffic_signals]${a};node[railway=level_crossing]${a};node[traffic_calming~"^(bump|hump|table)$"]${a};node[barrier=toll_booth]${a};nwr[amenity~"^(school|kindergarten)$"]${a};);out tags geom;`})});
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};node[highway=traffic_signals]${a};node[railway=level_crossing]${a};node[traffic_calming~"^(bump|hump|table)$"]${a};node[barrier=toll_booth]${a};way[highway][bridge][lanes=1]${a};way[highway][bridge][narrow=yes]${a};nwr[amenity~"^(school|kindergarten)$"]${a};);out tags geom;`})});
     if(!r.ok)throw 0;
     const roads=[],areas=[],spots=[];
     for(const el of (await r.json()).elements){
       const t=el.tags||{},g=(el.geometry||[]).map(p=>[p.lat,p.lon]);
-      const spot=t.highway==='traffic_signals'?'light':t.railway==='level_crossing'?'rail':t.traffic_calming?'bump':t.barrier==='toll_booth'?'toll':/^(school|kindergarten)$/.test(t.amenity)?'school':null;
+      const spot=t.highway==='traffic_signals'?'light':t.railway==='level_crossing'?'rail':t.traffic_calming?'bump':t.barrier==='toll_booth'?'toll':/^(school|kindergarten)$/.test(t.amenity)?'school':t.bridge&&(t.lanes==='1'||t.narrow==='yes')?'bridge':null;
       if(spot){
         const b=el.bounds,lat=el.lat??(b?(b.minlat+b.maxlat)/2:g[0]?.[0]),lng=el.lon??(b?(b.minlon+b.maxlon)/2:g[0]?.[1]);
         if(lat!=null)spots.push({type:spot,id:el.type+el.id,lat,lng});
+        if(spot==='bridge'&&g.length)roads.push({type:t.highway,one:t.oneway==='yes',lanes:1,g});
       }else if(!g.length)continue;
       else if(t.highway)roads.push({type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});
       else areas.push(g);
@@ -134,13 +136,14 @@ const SPOT={
   rail:['triangle-alert','Đường sắt phía trước','Chú ý sắp qua đường sắt, mình dừng quan sát',0],
   bump:['triangle-alert','Gờ giảm tốc phía trước','Chú ý phía trước có gờ giảm tốc',0],
   toll:['triangle-alert','Trạm thu phí phía trước','Sắp tới trạm thu phí',0],
+  bridge:['triangle-alert','Cầu hẹp phía trước','Phía trước có cầu hẹp, mình giảm tốc nhường xe',0],
   school:['triangle-alert','Trường học phía trước','Chú ý khu vực trường học, mình chạy chậm thôi',120]};
 const spotSaid={};
 function spotAlert(){
   if(S.speed<15||S.heading==null)return;
-  const reach=Math.max(150,Math.min(S.speed*4,350)),now=Date.now();
+  const reach=Math.max(200,Math.min(S.speed*5,450)),now=Date.now();
   let best=null,d0=Infinity;
-  for(const p of (near.spots||[]).concat(window.OFF?OFF.spots(S):[])){
+  for(const p of nearSpots(S)){
     const d=dist(S,p),side=SPOT[p.type][3];
     /* trường học nằm lệch bên đường nên cho góc nhìn rộng hơn */
     if(d>reach||d<15||angle(S.heading,bearing(S,p))>(side?50:25)||d>=d0)continue;
@@ -150,8 +153,9 @@ function spotAlert(){
   if(d0<S.nearDist){S.near={...best,heading:null};S.nearDist=d0}
   /* một ngã tư có nhiều đèn, một trường có nhiều dãy: mỗi loại chỉ nhắc một lần trong 45 giây */
   if(now-(spotSaid[best.id]||0)<120000||now-(spotSaid[best.type]||0)<45000||S.over)return;
-  spotSaid[best.id]=spotSaid[best.type]=now;speak(SPOT[best.type][2]);
+  spotSaid[best.id]=spotSaid[best.type]=now;speak(d0>=80?`Còn khoảng ${Math.round(d0/50)*50} mét. ${SPOT[best.type][2]}`:SPOT[best.type][2]);
 }
+const nearSpots=pos=>(near.spots||[]).concat(window.OFF?OFF.spots(pos):[],PACK('spots',pos));
 function inside(p,g){
   let hit=false;
   for(let i=0,j=g.length-1;i<g.length;j=i++){const [a,b]=g[i],[c,d]=g[j];if((b>p.lng)!==(d>p.lng)&&p.lat<(c-a)*(p.lng-b)/(d-b)+a)hit=!hit}

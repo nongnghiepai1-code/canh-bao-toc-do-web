@@ -93,7 +93,7 @@
   function paint(){
     if(!dark)return;
     const a=alertInfo(),est=S.est?'ước tính':'';
-    dark.innerHTML=`<div style="font:800 min(46vw,46vh)/1 inherit;font-size:min(48vw,40vh);font-weight:800;color:${S.over?'#ff4d55':'#e8fff8'}">${S.speed}</div>
+    dark.innerHTML=`<div style="font:800 min(46vw,46vh)/1 inherit;font-size:min(48vw,40vh);font-weight:800;color:${S.over?'#ff4d55':'#e8fff8'}">${shownSpeed()}</div>
       <div style="width:36vw;height:36vw;max-width:22vh;max-height:22vh;border-radius:50%;border:min(3.4vw,2vh) solid #c4302a;background:#e9e9e9;color:#111;display:flex;align-items:center;justify-content:center;font-size:min(15vw,9vh);font-weight:800;margin-top:2vh">${S.limit??'--'}</div>
       <div style="color:#8d9ab3;font-size:18px;height:24px">${est}</div>
       <div style="color:#ffc66b;font-size:22px;font-weight:800;text-align:center;height:60px">${a?`${a.title} · ${a.d} ${a.u}`:''}</div>
@@ -178,11 +178,18 @@
       a=>{if(a==='sound'){const on=S.set.sound;S.set.sound=true;speak('Thử loa. Nghe rõ tiếng em trên loa xe là được rồi nghen');S.set.sound=on}});
   }
 
+  /* đồng hồ xe thường chỉ cao hơn tốc độ GPS vài cây số: cho người lái tự chỉnh số hiển thị */
+  function match(){
+    const v=S.set.match||0;
+    sheet('Khớp đồng hồ xe',`<p style="line-height:1.6">Chạy đều ga trên đường thẳng, nhờ người ngồi cạnh so hai số. Đồng hồ xe cao hơn app bao nhiêu thì bấm cộng bấy nhiêu. Chỉ đổi số hiển thị, cảnh báo vẫn tính theo tốc độ GPS.</p><div style="font-size:60px;font-weight:800;text-align:center">${v>0?'+':''}${v} km/h</div><div style="display:flex;gap:10px">${btn('− 1','down','','flex:1')}${btn('+ 1','up','','flex:1')}</div>`,
+      a=>{if(a==='up'||a==='down'){S.set.match=Math.max(-5,Math.min(10,v+(a==='up'?1:-1)));persist();render();match()}});
+  }
+
   /* ================= bảng chọn ================= */
   function menu(){
     const n=todo.filter(t=>!fixes[t.k]).length;
     sheet('Học đường và chia sẻ',
-      btn('Kẹt xe phía trước','jam','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
+      btn(`Khớp đồng hồ xe: ${(S.set.match||0)>0?'+':''}${S.set.match||0} km/h`,'match','',full)+btn('Phía trước có gì?','ahead','',full)+btn('Kẹt xe phía trước','jam','',full)+btn('Báo va chạm','crash','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
@@ -190,7 +197,7 @@
       +btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)+btn('Sao lưu và khôi phục','backup','',full)
       +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
       (a,v,box)=>{
-        if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
         else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}

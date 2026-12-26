@@ -77,7 +77,7 @@
   let sent='',at=0,shown=false,alerted=0;
   window.CAR=()=>{
     if(!S.running){if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
-    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?'Chưa có giới hạn':S.est?'Ước tính theo luật':'Đúng tốc độ'};
+    const a=alertInfo(),state={speed:shownSpeed(),limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?'Chưa có giới hạn':S.est?'Ước tính theo luật':'Đúng tốc độ'};
     const key=JSON.stringify(state);
     /* đang vượt tốc: 15 giây bật thông báo nổi một lần, hiện cả khi Google Maps chiếm hết màn xe */
     const alert=state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;

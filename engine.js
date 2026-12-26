@@ -62,11 +62,30 @@ function nagOver(now,was){
   const limit=`${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit}`;
   speak(level===1?`Hơi quá tốc độ. ${limit}`:`Cảnh báo vượt tốc độ. ${limit} ki lô mét trên giờ`,level>1);
 }
+/* GPS luôn chậm chừng một giây: khi đang tăng hoặc giảm tốc thì số hiển thị bù đúng phần trễ đó.
+   Cảnh báo vẫn tính theo tốc độ đo được, không theo số đã bù. */
+let trail=[];
+function predict(v,t,now){
+  if(!t){trail=[];return v}
+  trail=trail.filter(x=>t-x.t<=2600&&t>x.t);
+  const old=trail[0];trail.push({t,v});
+  if(!old||v<5||t-old.t<700)return v;
+  const a=(v-old.v)/((t-old.t)/1000); /* km/h mỗi giây */
+  if(Math.abs(a)<1.2)return v;
+  const lead=Math.min(1.5,Math.max(0,(now-t)/1000)+.7);
+  return Math.max(0,Math.round(v+Math.max(-8,Math.min(8,a*lead))));
+}
+/* số hiện trên màn: đã bù trễ, cộng phần người lái chỉnh cho khớp đồng hồ xe */
+function shownSpeed(){
+  const v=S.ahead&&S.ahead.from===S.speed?S.ahead.v:S.speed;
+  return v>0?Math.max(0,v+(S.set.match||0)):0;
+}
 const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:800;
 function onFix(f){
   const now=Date.now();
   S.lat=f.lat;S.lng=f.lng;S.acc=f.acc;S.alt=f.alt;S.fix=true;if(f.heading!=null&&!isNaN(f.heading))S.heading=f.heading;
   if(f.raw)win=[];win.push(f.speed||0);if(win.length>3)win.shift(); /* GPS có sẵn tốc độ thì hiện ngay, chỉ làm mượt khi phải tự tính */S.speed=Math.round(win.reduce((a,b)=>a+b,0)/win.length);
+  S.ahead={from:S.speed,v:predict(S.speed,f.raw?f.t:0,now)};
   S.near=null;S.nearDist=Infinity;
   /* camera có sẵn trong app (web/cameras.js), chỉ lấy điểm quanh xe; bỏ điểm trùng với điểm tự lưu */
   const cams=(window.CAMS||[]).filter(c=>Math.abs(c[0]-S.lat)<.02&&Math.abs(c[1]-S.lng)<.02)
@@ -108,7 +127,7 @@ let lastRaw=null,lastAt=0;
 function fromGps(c,t){
   const f={lat:c.latitude,lng:c.longitude,speed:0,heading:c.heading,acc:c.accuracy,alt:c.altitude};
   const d=lastRaw?dist(lastRaw,f):0,dt=lastRaw?(t-lastRaw.t)/1000:0;
-  if(c.speed!=null&&c.speed>=0){f.speed=c.speed*3.6;f.raw=true}
+  if(c.speed!=null&&c.speed>=0){f.speed=c.speed*3.6;f.raw=true;f.t=t}
   else if(dt>0&&dt<10&&d>Math.max(3,c.accuracy/3))f.speed=d/dt*3.6;
   if((f.heading==null||isNaN(f.heading))&&d>8)f.heading=bearing(lastRaw,f);
   lastRaw={lat:f.lat,lng:f.lng,t};lastAt=Date.now();lostMoving=false;return f;

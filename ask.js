@@ -121,6 +121,7 @@
     let m;
     if(m=t.match(/^(?:em |cho )?(?:(?:chỉ|dẫn) đường|đi|chạy)(?: (?:đến|tới))+ (.+)$/)||t.match(/^(?:chỉ|dẫn) đường (?:về |đi )?(.+)$/))return drive(m[1]);
     const am=lunar(t);if(am)return am;
+    if(window.AHEAD&&/phía trước|sắp tới/.test(t)&&/(có (gì|chi|cái gì)|gì không|báo gì)/.test(t))return AHEAD.say();
     if(!/chuyến này|đi được|chạy được|đã chạy/.test(t)){const r=route(t);if(r)return r}
     if(/giá (xăng|dầu|vàng|cà phê|tiêu|sầu riêng)|tỷ giá|xổ số|tin tức|thời sự|bóng đá/.test(t)&&!localStorage.getItem('thang_gemini_v1'))return'Tin mới và giá cả hôm nay em không xem được, em không muốn đoán bừa.';
     if(/phạt/.test(t)&&/tốc độ|quá|vượt/.test(t)&&!/camera|nguội/.test(t))return FINE;

@@ -71,14 +71,14 @@
     const s=+(at.lat-.4).toFixed(3),n=+(at.lat+.4).toFixed(3),w=+(at.lng-.4).toFixed(3),e=+(at.lng+.4).toFixed(3),b=`(${s},${w},${n},${e})`;
     if(manual)toast('Đang tải dữ liệu quanh đây, chờ chút...');
     try{
-      const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(150000),body:new URLSearchParams({data:`[out:json][timeout:120];(way[highway][~"^maxspeed(:forward|:backward)?$"~"."]${b};node[highway=speed_camera]${b};node[highway=traffic_signals]${b};node[railway=level_crossing]${b};node[traffic_calming~"^(bump|hump|table)$"]${b};node[barrier=toll_booth]${b};nwr[amenity~"^(school|kindergarten)$"]${b};);out tags geom;`})});
+      const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(150000),body:new URLSearchParams({data:`[out:json][timeout:120];(way[highway][~"^maxspeed(:forward|:backward)?$"~"."]${b};node[highway=speed_camera]${b};node[highway=traffic_signals]${b};node[railway=level_crossing]${b};node[traffic_calming~"^(bump|hump|table)$"]${b};node[barrier=toll_booth]${b};way[highway][bridge][lanes=1]${b};way[highway][bridge][narrow=yes]${b};nwr[amenity~"^(school|kindergarten)$"]${b};);out tags geom;`})});
       if(!r.ok)throw 0;
       const json=await r.json();if(json.remark&&!json.elements.length)throw 0;
       const ways=[],spots=[],cams=[],num=v=>{const x=parseInt(v);return x>=20&&x<=130?x:null},q=x=>Math.round(x*1e5)/1e5;
       for(const el of json.elements){
         const t=el.tags||{};
         if(t.highway==='speed_camera'){cams.push({type:'camera',value:0,lat:el.lat,lng:el.lon,heading:null,source:'osm'});continue}
-        const spot=t.highway==='traffic_signals'?'light':t.railway==='level_crossing'?'rail':t.traffic_calming?'bump':t.barrier==='toll_booth'?'toll':/^(school|kindergarten)$/.test(t.amenity)?'school':null;
+        const spot=t.highway==='traffic_signals'?'light':t.railway==='level_crossing'?'rail':t.traffic_calming?'bump':t.barrier==='toll_booth'?'toll':/^(school|kindergarten)$/.test(t.amenity)?'school':t.bridge&&(t.lanes==='1'||t.narrow==='yes')?'bridge':null;
         if(spot){const box_=el.bounds,lat=el.lat??(box_?(box_.minlat+box_.maxlat)/2:el.geometry?.[0]?.lat),lng=el.lon??(box_?(box_.minlon+box_.maxlon)/2:el.geometry?.[0]?.lon);if(lat!=null)spots.push({type:spot,id:el.type+el.id,lat:q(lat),lng:q(lng)});continue}
         const f=num(t['maxspeed:forward']??t.maxspeed),bk=num(t['maxspeed:backward']??t.maxspeed);
         if((f||bk)&&el.geometry)ways.push({f,b:bk,one:t.oneway==='yes',g:el.geometry.map(p=>[q(p.lat),q(p.lon)])});

@@ -43,7 +43,7 @@ V.drive=()=>{
    +C('Thắng GPS',64,170,58,800)+(compass(S.heading)?C(compass(S.heading),480,152,52,800,'',`width:500px;text-align:right;white-space:nowrap;color:#f4f7fc`):'')
    +`<button class="ic" data-act="sound" style="left:1018px;top:122px;width:124px;height:124px;border-radius:40px">${I(S.set.sound?'volume-2':'volume-x',60)}</button>`
    +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
-   +T(203,520,`<b class="num">${S.speed}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
+   +T(203,520,`<b class="num">${shownSpeed()}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
    +estSign(sign(453,1045,300,S.limit,130))
    +'<button class="a" data-act="fixlimit" aria-label="Sửa giới hạn tốc độ" style="left:453px;top:1045px;width:300px;height:300px;border:0;border-radius:50%;background:transparent"></button>'
@@ -100,7 +100,7 @@ V.map=()=>{
   h+=gbox(1032,st?380:420,138,138,gmid('layers','',60),'border-radius:50%;'+grey,'layers')+locate(top-170);
   h+=gbox(300,top-150,606,120,gmid('navigation',navi?'Dẫn bằng Google Maps':'Mở Google Maps',42),`border-radius:60px;background:#fff;color:${blue};font-weight:700`,'gmaps');
   h+=gbox(0,top,1206,520,'',`border-radius:60px 60px 0 0;${over?'background:#d93025':''}`);
-  h+=T(30,top+30,`<b class="num" style="display:block;font-size:170px;line-height:190px;color:${ink}">${S.speed}</b><span style="display:block;font-size:32px;line-height:40px;color:${soft}">km/h</span>`,'width:350px;text-align:center;z-index:3')
+  h+=T(30,top+30,`<b class="num" style="display:block;font-size:170px;line-height:190px;color:${ink}">${shownSpeed()}</b><span style="display:block;font-size:32px;line-height:40px;color:${soft}">km/h</span>`,'width:350px;text-align:center;z-index:3')
     +estSign(sign(390,top+45,220,S.limit,96).replace('class="sign num" style="','class="sign num" style="z-index:3;'));
   const msg=over?[driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',`Vượt ${S.speed-S.limit} km/h`+(a&&S.near.type==='camera'?` · Camera ${a.d} ${a.u}`:'')]
     :a?[a.title,`Còn ${a.d} ${a.u}`]
@@ -255,7 +255,7 @@ function landHtml(){
     let ticks='';for(let i=0;i<=26;i++){const d=145+250*i/26;ticks+=`<path d="M${p(d,329)}L${p(d,345)}" stroke="#2e6b58" stroke-width="4"/>`}
     const col=S.over?'#ff6b76':'#77f7d4',end=145+250*Math.max(.01,Math.min(S.speed/120,1));
     const inner=`<svg class="a" style="left:0;top:0" width="2400" height="1350">${ticks}<path d="${arc(145,395)}" fill="none" stroke="#153027" stroke-width="8"/><path d="M${p(145,318)}A318 318 0 ${end-145>180?1:0} 1 ${p(end,318)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/></svg>`
-     +T(682,440,`<b>${S.speed}</b>`,`width:600px;text-align:center;font-size:350px;line-height:350px;color:${col};letter-spacing:-6px`)+C('KM/H',682,765,54,800,'',`width:600px;text-align:center;color:${col}`)
+     +T(682,440,`<b>${shownSpeed()}</b>`,`width:600px;text-align:center;font-size:350px;line-height:350px;color:${col};letter-spacing:-6px`)+C('KM/H',682,765,54,800,'',`width:600px;text-align:center;color:${col}`)
      +box('a',1403,455,302,302,S.limit??'--',`border:22px solid ${col};border-radius:50%;text-align:center;line-height:258px;font:700 128px/258px Inter;color:${col};background:#071710`)
      +(a?T(750,944,I(a.icon,60,'#ffc66b'))+C(a.title.toUpperCase(),832,942,48,800,'gold')+C(`${a.d} ${a.u.toUpperCase()}`,1457,942,50,800,'gold num'):'')
      +C(status()[0].toUpperCase(),0,1035,30,800,'',`width:2400px;text-align:center;color:${col}`);
@@ -268,7 +268,7 @@ function landHtml(){
   const cp=land==='carplay',[st,sc,si]=status();
   let h=head(cp?'Cảnh báo tốc độ Pro':'Cảnh báo tốc độ Auto',`Mẫu ${cp?'Apple CarPlay':'Android Auto'} · chỉ xem trên điện thoại, không hiện lên xe`,gps)+box('card',69,225,1036,862,'','border-width:2px;border-radius:52px')
    +`<svg class="a" style="left:0;top:0" width="2400" height="1100">${gauge(588,644,320,42,S.speed,'g2')}</svg>`+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${S.fix?'GPS hoạt động':'GPS đang tắt'}`,116,273,23,700,S.fix?'green':'gray')
-   +C('TỐC ĐỘ GPS',288,494,27,700,'gray','width:600px;text-align:center')+T(288,510,`<b>${S.speed}</b>`,'width:600px;text-align:center;font-size:262px;line-height:274px;letter-spacing:-4px')+C('km/h',288,760,54,400,'gray num','width:600px;text-align:center')
+   +C('TỐC ĐỘ GPS',288,494,27,700,'gray','width:600px;text-align:center')+T(288,510,`<b>${shownSpeed()}</b>`,'width:600px;text-align:center;font-size:262px;line-height:274px;letter-spacing:-4px')+C('km/h',288,760,54,400,'gray num','width:600px;text-align:center')
    +`<div class="line" style="left:116px;top:937px;width:942px;background:#2e4a60"></div>`+T(116,978,I(si,54,sc))+C(st,196,980,42,700,'',`color:${sc}`)
    +box('card soft',1139,225,1192,390,'','border-radius:52px;border-width:2px')+sign(1208,284,272,S.limit,116)+C('GIỚI HẠN ĐANG ÁP DỤNG',1544,315,26,700,'gray')+C(`<b>${S.limit??'--'} km/h</b>`,1544,375,72,800)+C('Biển báo tốc độ',1546,488,32,400,'gray')
    +box('a',1139,649,1192,438,'','border:2px solid #75563a;border-radius:52px;background:linear-gradient(110deg,#3d2e20,#201f25)')+box('a',1142,694,8,348,'','background:#ffc66b;border-radius:4px')

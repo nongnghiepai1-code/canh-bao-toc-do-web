@@ -19,6 +19,7 @@ h4{margin:14px 0 6px;color:#84e6ff}
 .note{color:#919db0;font-size:12px;line-height:1.5;margin:8px 0}
 #lock{inset:0;background:#080b12;display:flex;align-items:center;justify-content:center;padding:24px}
 #lock form{width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px}
-#stage.gmap~#fab{bottom:212px}
+#stage.gmap~#fab{bottom:228px;left:12px;right:auto}
+#stage.gmap~#dash{bottom:294px}
 #ask .mic{font-size:20px;min-width:52px}
 #ask .mic.on{background:#e5342b;border-color:#ff8a84}

@@ -88,19 +88,22 @@ V.map=()=>{
   if(st)h+=gbox(36,96,1134,250,'','background:#0f7b5f;border-radius:52px;color:#fff')
     +T(80,150,I(st.icon,130,'#fff'),'z-index:3')+C(st.dist>=1000?vn(st.dist/1000)+' km':Math.round(st.dist)+' m',260,128,78,800,'gwhite')+C(st.turn+' '+esc(st.road),260,236,44,400,'gwhite','max-width:870px;overflow:hidden;text-overflow:ellipsis');
   else h+=search('Tìm kiếm ở đây',n?n.name:'')+chips([['add','map-pin-plus','Thêm điểm'],['osm','download','Tải biển báo'],['tab','bookmark','Đã lưu','points'],['sound',S.set.sound?'volume-2':'volume-x','Âm thanh']]);
-  const top=bottom-360;
-  h+=gbox(1032,st?380:420,138,138,gmid('layers','',60),'border-radius:50%;'+grey,'layers')+locate(top-330)
-    +gbox(36,top-330,180,180,`<b style="display:block;font-size:76px;line-height:104px;margin-top:20px">${S.speed}</b><span style="display:block;font-size:28px;line-height:34px;color:#5f6368">km/h</span>`,'border-radius:50%;text-align:center')
-    +sign(232,top-290,130,S.limit,54,'style="z-index:3"').replace('style="z-index:3" class="sign num" style="','class="sign num" style="z-index:3;');
-  if(a)h+=gbox(36,top-125,900,104,gmid(a.icon,`<b>${a.title} · ${a.d} ${a.u}</b>`,44),'border-radius:52px;background:#fbbc04;color:#202124');
-  h+=gbox(0,top,1206,420,'','border-radius:60px 60px 0 0')+gbox(543,top+22,120,12,'','background:#dadce0;border-radius:6px;box-shadow:none');
-  if(n)h+=T(60,top+55,`<b style="font-size:84px;color:#188038">${n.min} phút</b> <span style="font-size:48px;color:#5f6368">(${vn(n.km)} km)</span>`,'z-index:3')
-    +C(esc(n.name),60,top+170,40,400,'ggray','max-width:1080px;overflow:hidden;text-overflow:ellipsis')
-    +gbox(48,top+240,400,104,gmid('x','Thoát',44),'border-radius:52px;background:#d93025;color:#fff;font-weight:700','navend')
-    +gbox(480,top+240,480,104,gmid('navigation','Về xe của tôi',44),`border-radius:52px;background:${blue};color:#fff;font-weight:700`,'locate-fixed');
-  else h+=C('Bạn muốn đi đâu?',60,top+60,54,800,'gink')+C(Roads.at?`${Roads.ways.length} đoạn đường có giới hạn quanh đây · ${S.points.length} điểm đã lưu`:'Chưa tải biển báo quanh đây',60,top+142,34,400,'ggray')
-    +gbox(48,top+228,520,112,gmid('search','Tìm đường'),`border-radius:56px;background:${blue};color:#fff;font-weight:700`,'gsearch')
-    +gbox(604,top+228,554,112,gmid('map-pin-plus','Thêm điểm'),'border-radius:56px;box-shadow:none;border:3px solid #dadce0;font-weight:700;color:'+blue,'add');
+  /* bảng tốc độ gom một chỗ: tốc độ thật · giới hạn · cảnh báo, ngay cả khi đang dẫn đường */
+  const top=bottom-450,over=S.over,ink=over?'#fff':'#202124',soft=over?'#ffd9d6':'#5f6368';
+  h+=gbox(1032,st?380:420,138,138,gmid('layers','',60),'border-radius:50%;'+grey,'layers')+locate(top-170);
+  h+=gbox(0,top,1206,520,'',`border-radius:60px 60px 0 0;${over?'background:#d93025':''}`);
+  h+=T(30,top+30,`<b class="num" style="display:block;font-size:170px;line-height:190px;color:${ink}">${S.speed}</b><span style="display:block;font-size:32px;line-height:40px;color:${soft}">km/h</span>`,'width:350px;text-align:center;z-index:3')
+    +sign(390,top+45,220,S.limit,96).replace('class="sign num" style="','class="sign num" style="z-index:3;');
+  const msg=over?[driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',`Vượt ${S.speed-S.limit} km/h`+(a&&S.near.type==='camera'?` · Camera ${a.d} ${a.u}`:'')]
+    :a?[a.title,`Còn ${a.d} ${a.u}`]
+    :!S.running?['GPS đang tắt','Bấm Bật GPS']
+    :S.limit==null?['Chưa có giới hạn','Đoạn này chưa có dữ liệu']:['Đúng tốc độ',`Giới hạn ${S.limit} km/h`];
+  h+=T(645,top+60,`<b style="display:block;font-size:54px;line-height:76px;white-space:normal;color:${a&&!over?'#b06000':ink}">${msg[0]}</b><span style="display:block;font-size:40px;line-height:60px;color:${soft}">${msg[1]}</span>`,'width:535px;white-space:normal;z-index:3');
+  const btn=(x,w,icon,text,bg,fg,act)=>gbox(x,top+305,w,112,gmid(icon,text,44),`border-radius:56px;box-shadow:none;background:${bg};color:${fg};font-weight:700`,act);
+  if(n)h+=T(48,top+325,`<b style="font-size:56px;color:${over?'#fff':'#188038'}">${n.min} phút</b> <span style="font-size:36px;color:${soft}">${vn(n.km)} km</span>`,'z-index:3')
+    +btn(620,250,'x','Thoát',over?'#fff':'#d93025',over?'#d93025':'#fff','navend')+btn(890,268,'navigation','Về xe',blue,'#fff','locate-fixed');
+  else h+=btn(48,520,'search','Tìm đường',blue,'#fff','gsearch')
+    +(S.running?btn(604,554,'map-pin-plus','Thêm điểm',over?'#fff':'#e8f0fe',blue,'add'):btn(604,554,'play','Bật GPS','#188038','#fff','gps'));
   return [h,total];
 };
 

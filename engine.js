@@ -56,7 +56,11 @@ function onFix(f){
   S.lat=f.lat;S.lng=f.lng;S.acc=f.acc;S.alt=f.alt;S.fix=true;if(f.heading!=null&&!isNaN(f.heading))S.heading=f.heading;
   if(f.raw)win=[];win.push(f.speed||0);if(win.length>3)win.shift(); /* GPS có sẵn tốc độ thì hiện ngay, chỉ làm mượt khi phải tự tính */S.speed=Math.round(win.reduce((a,b)=>a+b,0)/win.length);
   S.near=null;S.nearDist=Infinity;
-  for(const p of S.points){
+  /* camera có sẵn trong app (web/cameras.js), chỉ lấy điểm quanh xe; bỏ điểm trùng với điểm tự lưu */
+  const cams=(window.CAMS||[]).filter(c=>Math.abs(c[0]-S.lat)<.02&&Math.abs(c[1]-S.lng)<.02)
+    .map(c=>({id:'cam_'+c[0]+'_'+c[1],type:'camera',value:0,lat:c[0],lng:c[1],heading:null,source:'list'}))
+    .filter(c=>!S.points.some(p=>p.type==='camera'&&dist(p,c)<120));
+  for(const p of [...S.points,...cams]){
     if(window.FB&&FB.muted(p.id))continue;
     if(S.set.dir&&S.speed>=10&&S.heading!=null&&p.heading!=null&&angle(S.heading,p.heading)>50)continue;
     const d=dist(S,p);

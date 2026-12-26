@@ -176,7 +176,7 @@ V.settings=()=>{
    +row('route',1028)+C('Cảnh báo cua gấp',208,1046,36,700)+sw('curve',1036)+ln(1128)+row('coffee',1151)+C('Nhắc nghỉ sau 2 giờ',208,1170,36,700)+sw('rest',1159)
    +box('card soft',55,1271,1097,429)+C('Giọng nói tiếng Việt',96,1293,45,800)+row('volume-2',1376)+C('Âm thanh & giọng nói',208,1394,36,700)+sw('sound',1384)+C('Tốc độ đọc',96,1490,32,400,'gray')
    +`<input type="range" id="rate" class="a" min="0" max="1" step=".05" value="${s.rate}" style="--p:${s.rate*100}%;left:304px;top:1501px;width:694px">`+T(1000,1486,`<b id="rv">${vn(s.rate,2)}</b>`,'width:110px;text-align:right;font-size:33px')
-   +box('btn',96,1567,1015,102,I('play',48)+'Phát thử giọng nói','','data-act="test"')
+   +box('btn',96,1567,570,102,I('play',48)+'Phát thử giọng nói','','data-act="test"')+C('Trò chuyện',760,1598,32,700)+`<button class="sw ${s.chat!==false?'on':''}" data-act="chat" style="left:990px;top:1584px"></button>`
    +box('card',55,1731,1097,544)+C('GPS & dữ liệu',96,1756,45,800)+C(`<span class="dot"></span>${S.fix?'Khả dụng':'Chưa có tín hiệu'}`,828,1767,32,700,S.fix?'green':'gray');
   [['Sai số',S.acc!=null?`±${Math.round(S.acc)} m`:'--'],['Độ cao',S.alt!=null?`${Math.round(S.alt)} m`:'--'],['Hướng',S.heading!=null?`${Math.round(S.heading)}°`:'--'],['Điểm lưu',total]].forEach(([n,v],i)=>h+=box('a',93+i*257.6,1847,242,181,`<div class="gray" style="font-size:30px;margin-top:22px">${n}</div><div class="num cyan" style="font-size:46px;font-weight:800;margin-top:30px">${v}</div>`,'border:2.5px solid #33475c;border-radius:30px;background:#202c3d;text-align:center'));
   h+=C('Tọa độ',96,2075,32,400,'gray')+T(500,2075,`<b>${S.fix?S.lat.toFixed(5)+', '+S.lng.toFixed(5):'--'}</b>`,'width:608px;text-align:right;font-size:32px')+ln(2139)+C('Nguồn dữ liệu',96,2171,32,400,'gray')+C(`Tự lưu ${c[0]} · OSM ${c[1]} · Nhập ${c[2]}`,400,2171,32,700,'','width:708px;text-align:right')
@@ -196,7 +196,7 @@ V.voice=()=>{
   <g fill="none"><circle cx="603" cy="792" r="359" stroke="#202e45" stroke-width="3"/><circle cx="603" cy="792" r="299" stroke="#2c3e68" stroke-width="3"/><path d="M354 618A304 304 0 0 1 810 569M858 958A304 304 0 0 1 451 1055" stroke="#7aa2fb" stroke-width="7" stroke-linecap="round"/><circle cx="603" cy="792" r="239" stroke="#305b76" stroke-width="3"/></g>
   <circle cx="603" cy="792" r="222" fill="url(#rg)" stroke="#b9fbff" stroke-width="6"/><circle cx="603" cy="792" r="164" fill="#1e3654" stroke="#5d86a5" stroke-width="2"/>${dots}${on?bars:''}</svg>`
    +`<button class="a" data-act="listen" style="left:524px;top:712px">${I('mic',158,'#c5fff2',1.8)}</button>`
-   +C(on?'Đang nghe...':'Chạm để nói',0,1246,86,800,'','width:1206px;text-align:center')+C('Nói một lệnh để lưu điểm hoặc<br>thay đổi giới hạn tốc độ.',0,1365,35,400,'gray','width:1206px;text-align:center;line-height:1.5')
+   +C(on?'Đang nghe...':'Chạm để nói',0,1246,86,800,'','width:1206px;text-align:center')+C('Hỏi em gì cũng được, em trả lời<br>bằng giọng nói. Không cần nhìn màn hình.',0,1365,35,400,'gray','width:1206px;text-align:center;line-height:1.5')
    +box('card',55,1509,1097,289,'','border-radius:55px')+C('NHẬN DIỆN GIỌNG NÓI',96,1546,30,700,'gray')+C(heard?`“${esc(heard)}”`:'“…”',96,1609,74,800,'green','max-width:1010px;overflow:hidden')+T(96,1725,I('audio-lines',46,'#779dff'))+C(on?'Đang xử lý lệnh':'Sẵn sàng',165,1729,32,400,'gray')
    +C('Lệnh gợi ý',55,1827,48,800);
   [['gauge','Lưu 60','lưu 60'],['camera','Camera','camera'],['house','Dân cư','dân cư'],['circle-off','Hết biển','hết biển']].forEach(([ic,n,cmd],i)=>h+=box('btn',i%2?619:55,i<2?1904:2028,532,108,I(ic,50,'#779dff')+n,'justify-content:flex-start;padding-left:34px;background:#19263a',`data-act="cmd" data-v="${cmd}"`));
@@ -217,7 +217,7 @@ function listen(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return toast('Trình duyệt này không hỗ trợ nhận giọng nói. Hãy bấm các lệnh gợi ý.');
   rec=new SR();rec.lang='vi-VN';
-  rec.onresult=e=>{const r=e.results[e.results.length-1];if(r.isFinal)command(r[0].transcript)};
+  rec.onresult=e=>{const r=e.results[e.results.length-1];if(r.isFinal)TALK.hear(r[0].transcript)};
   rec.onerror=e=>{if(e.error==='not-allowed')toast('Chưa được cấp quyền micro.')};
   rec.onend=()=>{rec=null;render()};rec.start();render();
 }
@@ -273,6 +273,8 @@ function placeMap(slot){
   setTimeout(()=>{map.invalidateSize();if(follow)map.setView([S.lat,S.lng],map.getZoom(),{animate:false});moveMap()},0);
   marks.clearLayers();
   for(const p of S.points)L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',iconSize:[86,58],html:`<div class="pin" style="${p.type==='camera'?'border-color:#ffc66b;color:#ffc66b':p.type==='residential'?'border-color:#7da0ff;color:#7da0ff':''}">${p.type==='camera'?'CAM':p.type==='residential'?'KDC':Number(p.value)}</div>`})}).addTo(marks);
+  /* camera có sẵn: chỉ vẽ những điểm quanh xe cho nhẹ máy */
+  for(const c of (window.CAMS||[]).filter(c=>Math.abs(c[0]-S.lat)<.15&&Math.abs(c[1]-S.lng)<.15))L.marker(c,{icon:L.divIcon({className:'',iconSize:[86,58],html:'<div class="pin" style="border-color:#ffc66b;color:#ffc66b">CAM</div>'})}).addTo(marks);
   if(pickMark)pickMark.remove();if(adding&&pick)pickMark=L.circleMarker(pick,{radius:40,color:'#84e6ff',weight:6,fillColor:'#a4f4ff',fillOpacity:.8}).addTo(map);
   if(route)route.remove();if(navi&&!adding)route=L.featureGroup([L.polyline(navi.line,{color:'#0d47a1',weight:28}),L.polyline(navi.line,{color:'#4285f4',weight:18})]).addTo(map);
 }
@@ -409,6 +411,7 @@ const ACT={
   wipe:()=>{if(S.points.length&&confirm('Xóa toàn bộ điểm đã lưu? Nên bấm "Xuất JSON" trước.')){S.points=[];S.limit=null;S.near=null;persist();render()}},
   point:v=>{const p=S.points.find(x=>x.id===v);if(p&&confirm(`${label(p)}\n${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}\n\nXóa điểm này?`)){S.points=S.points.filter(x=>x!==p);if(S.near===p)S.near=null;persist();render()}},
   pronoun:v=>{S.set.pronoun=v;persist();render()},
+  chat:()=>{S.set.chat=S.set.chat===false;persist();render();if(S.set.chat)speak(CHAT.line())},
   toggle:v=>{S.set[v]=!S.set[v];persist();render()}, tol:()=>{S.set.tol={0:3,3:5,5:10,10:0}[S.set.tol]??0;persist();render()},
   test:()=>{S.set.sound=true;speak('Chú ý phía trước 300 mét có camera phạt nguội, giới hạn tốc độ 50 ki lô mét trên giờ');render()}
 };

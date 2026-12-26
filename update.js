@@ -17,15 +17,17 @@ const Updater=(()=>{
   }
   const get=async(p,base)=>{const r=await fetch(base+p+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('máy chủ trả lỗi '+r.status);return r};
   let busy=false;
-  async function run(){
+  /* quiet: tự kiểm tra lúc mở app — chỉ lên tiếng khi thật sự có bản mới */
+  async function run(quiet){
     if(busy)return;busy=true;
     try{
-      toast('Đang kiểm tra bản mới...');
+      if(!quiet)toast('Đang kiểm tra bản mới...');
       const base=await source(),{body,sig}=await(await get('update.json',base)).json();
       const key=await crypto.subtle.importKey('jwk',PUBLIC_KEY,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
       if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,un(sig),new TextEncoder().encode(body)))throw new Error('bản cập nhật sai chữ ký');
       const {version,files}=JSON.parse(body);
-      if(version.localeCompare(APP_VERSION,undefined,{numeric:true})<=0)return toast('Đang là bản mới nhất ('+APP_VERSION+').');
+      if(version.localeCompare(APP_VERSION,undefined,{numeric:true})<=0)return quiet||toast('Đang là bản mới nhất ('+APP_VERSION+').');
+      if(quiet&&S.speed>5)return; /* đang chạy xe thì để lần mở sau */
       const C=window.Capacitor;
       if(S.running)stop(); /* lưu hành trình trước khi nạp lại */
       if(!C?.isNativePlatform?.()){
@@ -46,8 +48,9 @@ const Updater=(()=>{
       /* gửi liền hai lệnh: lệnh đầu nạp lại trang, lệnh sau ghi nhớ cho lần mở sau */
       call('WebView','setServerBasePath',{path});
       call('WebView','persistServerBasePath');
-    }catch(e){toast('Không cập nhật được: '+(e.message||e))}
+    }catch(e){if(!quiet)toast('Không cập nhật được: '+(e.message||e))}
     finally{busy=false}
   }
+  if(window.Capacitor?.isNativePlatform?.())setTimeout(()=>run(true),4000);
   return{run};
 })();

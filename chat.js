@@ -63,7 +63,6 @@
     if(/mấy giờ|giờ rồi/.test(t)){const d=new Date();return`Bây giờ là ${d.getHours()} giờ ${d.getMinutes()} phút đó ${y}.`}
     if(/ngày (mấy|bao nhiêu)|thứ mấy/.test(t))return`Hôm nay là ${new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}.`;
     if(/bao xa|bao nhiêu cây|đi được|chạy được|bao lâu/.test(t))return trip?`Chuyến này mình đi được ${vn(trip.km)} cây số, ${Math.round((Date.now()-trip.start)/60000)} phút rồi.`:'Mình chưa bắt đầu chuyến nào hết.';
-    if(/đang ở đâu|đây là đâu/.test(t))return'Chỗ này em chưa đọc được tên đường. Cần đi đâu thì mở mục Bản đồ nghen.';
     if(/buồn ngủ|mệt|oải/.test(t))return`Vậy là phải nghỉ liền đó ${y}. Tấp chỗ an toàn, ngủ mười lăm phút rồi đi tiếp, em chờ.`;
     if(/đói|khát/.test(t))return`Ghé quán ăn miếng, uống nước đi ${y}. Có thực mới vực được vô lăng.`;
     if(/buồn|chán|cô đơn/.test(t))return'Có em đây nè. Mở bài nhạc vui lên, hoặc gọi về nhà lúc mình dừng xe nghen.';
@@ -71,7 +70,7 @@
     if(/khỏe không|sao rồi/.test(t))return`Em khoẻ re, không ăn không ngủ. Còn ${y} thấy sao rồi?`;
     if(/cảm ơn|giỏi/.test(t))return`Dạ, ${y} khen làm em vui ghê.`;
     if(/chào|alo|em ơi/.test(t))return`Dạ, em nghe nè ${driver()||'bạn'}.`;
-    if(/tên gì|là ai/.test(t))return`Em là cô bạn đồng hành trong app Thắng GPS, chuyên canh tốc độ cho ${y}.`;
+    if(/(em|cô|bạn|mày) (tên gì|là ai)|tên (là )?gì$/.test(t))return`Em là cô bạn đồng hành trong app Thắng GPS, chuyên canh tốc độ cho ${y}.`;
     return null;
   }
   async function smart(q){
@@ -94,8 +93,14 @@
     render();
     if(/^(thôi|tạm biệt|im đi|nghỉ đi)/.test(t))return say('Dạ, em im đây. Cần thì bấm kêu em nghen.');
     let out=null;
-    try{out=await smart(q)}catch(e){}
-    out=out||local(q)||(window.Auth?.key()?'Em chưa nối mạng được, hỏi lại em sau nghen.':'Câu này em chưa biết trả lời. Gắn khoá Claude vô là em thông minh hơn liền đó.');
+    toast('Em đang tìm câu trả lời...');
+    try{out=await ASK.facts(t.trim().replace(/[?.!]+$/,''))}catch(e){out='Em chưa lấy được số liệu, chắc mạng yếu. Lát hỏi lại em nghen.'}
+    if(out==='')return; /* đã tự nói (bản tin chuyến đi) */
+    if(out==null){
+      try{out=await smart(q)}catch(e){}
+      out=out||local(q)||await ASK.unknown(q);
+    }
+    toast(out);
     say(out);
     /* đợi đọc xong rồi nghe tiếp; không hỏi nữa thì tự tắt */
     setTimeout(()=>{if(overlay==='voice'&&!rec)listen()},1500+out.length*75);

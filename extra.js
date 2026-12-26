@@ -202,7 +202,7 @@
   TALK.hear=q=>{
     const t=q.toLowerCase().trim().replace(/[.!]+$/,''),show=()=>{heard=q.charAt(0).toUpperCase()+q.slice(1);render()};
     if(memory(t)){show();return}
-    if(/sổ xe|đăng kiểm|bảo hiểm|thay nhớt|thay dầu/.test(t)){show();return say(spoken(items()))}
+    if(/sổ xe|đăng kiểm|bảo hiểm|thay nhớt|thay dầu/.test(t)&&!/phạt|gần|ở đâu/.test(t)){show();return say(spoken(items()))}
     if(/bản tin|chuyến này sao|đọc lại đường/.test(t)&&lastBrief){show();return say(lastBrief)}
     return base(q);
   };

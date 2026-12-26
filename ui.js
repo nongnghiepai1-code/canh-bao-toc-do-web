@@ -160,7 +160,7 @@ V.settings=()=>{
   const c=DEMO?[72,48,8]:counts(),total=c[0]+c[1]+c[2];
   const mac=!!window.webkit?.messageHandlers?.claude;
   let h=header('Cài đặt','Cảnh báo và chẩn đoán','shield-check','')
-   +(mac?C('Phiên bản '+APP_VERSION,55,330,34,700,'gray'):box('btn mint',55,304,1097,120,I('refresh-cw',48)+'Cập nhật phiên bản (đang '+APP_VERSION+')','','data-act="update"'))
+   +(mac?C('Phiên bản '+APP_VERSION,55,330,34,700,'gray'):box('btn mint',55,304,700,120,I('refresh-cw',48)+'Cập nhật (đang '+APP_VERSION+')','','data-act="update"')+box('btn',775,304,377,120,I('wrench',48)+'Sổ xe','background:#23354e','data-act="car"'))
    +box('card soft',55,454,1097,270)+C('Tài xế',96,474,45,800)+C('App gọi tên khi cảnh báo',500,488,30,400,'gray','width:610px;text-align:right')
    +['anh','chị','bạn'].map((p,i)=>`<button class="a" data-act="pronoun" data-v="${p}" style="left:${96+i*142}px;top:568px;width:130px;height:110px;border-radius:30px;font-size:38px;font-weight:700;${s.pronoun===p?'background:#3ee6c1;color:#06231d':'background:#202d4a;color:#aab6ca'}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')
    +`<input type="text" id="dname" class="a" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="Nhập tên" value="${esc(s.name)}" style="left:540px;top:568px;width:570px;height:110px;border:2.5px solid #34466a;border-radius:30px;padding:0 30px;font-size:44px;font-weight:700;background:#121b2e">`
@@ -335,7 +335,7 @@ async function pickSug(i){
 async function goTo(to,name){
   if(adding){follow=false;pick=to;map&&map.setView([to.lat,to.lng],17);return render()}
   if(!S.fix)return toast('Bật GPS trước để biết vị trí xuất phát.');
-  await route2(to,name);speak(`Bắt đầu dẫn đường đến ${name}`);
+  await route2(to,name);if(window.BRIEF)await BRIEF(name);else speak(`Bắt đầu dẫn đường đến ${name}`);
 }
 async function search(q){
   if(!q.trim())return;toast('Đang tìm...');
@@ -368,7 +368,7 @@ function fit(){
   const k=Math.min(innerWidth/2400,innerHeight/1350),l=$('land');l.style.transform=`translate(${(innerWidth-2400*k)/2}px,${(innerHeight-1350*k)/2}px) scale(${k})`;
 }
 function render(){
-  if(['q','dname'].includes(document.activeElement?.id))return;
+  if(/^(q|dname|car-)/.test(document.activeElement?.id||''))return;
   const l=$('land');l.style.display=land?'block':'none';
   if(land){l.innerHTML=landHtml();icons();return}
   const [html,h]=V[overlay||tab](),page=$('page'),full=(DEMO?C('<b>9:41</b>',72,38,42,700):'')+html;

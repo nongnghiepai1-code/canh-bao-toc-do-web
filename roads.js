@@ -30,7 +30,7 @@ function segment(p,a,b){
 }
 function matchRoad(pos,heading){
   let best=null;
-  for(const w of Roads.ways.concat(Roads.trip||[]))for(let i=1;i<w.g.length;i++){
+  for(const w of Roads.ways.concat(Roads.trip||[],window.OFF?OFF.ways(pos):[]))for(let i=1;i<w.g.length;i++){
     const s=segment(pos,w.g[i-1],w.g[i]);if(s.d>25||(best&&s.d>=best.d))continue;
     const fwd=angle(heading,s.h)<=35,back=!w.one&&angle(heading,(s.h+180)%360)<=35;
     if((fwd&&w.f)||(back&&w.b))best={d:s.d,limit:fwd?w.f:w.b};
@@ -73,7 +73,7 @@ function spotAlert(){
   if(S.speed<15||S.heading==null)return;
   const reach=Math.max(150,Math.min(S.speed*4,350)),now=Date.now();
   let best=null,d0=Infinity;
-  for(const p of near.spots||[]){
+  for(const p of (near.spots||[]).concat(window.OFF?OFF.spots(S):[])){
     const d=dist(S,p),side=SPOT[p.type][3];
     /* trường học nằm lệch bên đường nên cho góc nhìn rộng hơn */
     if(d>reach||d<15||angle(S.heading,bearing(S,p))>(side?50:25)||d>=d0)continue;

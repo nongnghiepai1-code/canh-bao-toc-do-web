@@ -68,6 +68,10 @@
   if(C.getPlatform?.()==='ios'){
     window.SpeechRecognition=Own;
     C.nativeCallback('SpeedActivity','addListener',{eventName:'speech'},e=>{if(e&&active)active.on(e)});
+    /* cắm vào xe là tự chạy: lúc vừa cắm, và lúc mở lại app khi đang cắm */
+    const drive=()=>{if(S.set.autoGps&&!S.running){startGps();speak('Đã kết nối xe, em bắt đầu cảnh báo tốc độ')}};
+    C.nativeCallback('SpeedActivity','addListener',{eventName:'car'},e=>{if(e)drive()});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')call('SpeedActivity','inCar').then(r=>{if(r?.value)drive()}).catch(()=>{})});
   }else window.SpeechRecognition=Plugin;
   /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
   let sent='',at=0,shown=false,alerted=0;

@@ -45,7 +45,8 @@ V.drive=()=>{
    +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
    +T(203,520,`<b class="num">${S.speed}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
-   +estSign(sign(453,1045,300,S.limit,130));
+   +estSign(sign(453,1045,300,S.limit,130))
+   +'<button class="a" data-act="fixlimit" aria-label="Sửa giới hạn tốc độ" style="left:453px;top:1045px;width:300px;height:300px;border:0;border-radius:50%;background:transparent"></button>';
   const card=(bg,html)=>box('a',52,1390,1102,300,html,`background:${bg};border-radius:72px`);
   if(over)h+=card('#ff4d55','')+C(driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',52,1442,driver()?76:104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h${S.est?' (ước tính)':''}`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
   else if(a){
@@ -55,7 +56,7 @@ V.drive=()=>{
      +T(760,1470,`<b style="font-size:72px">${a.d}</b> <b style="font-size:36px">${a.u}</b>`,'width:342px;text-align:right','gold')
      +box('a',104,1620,998,26,`<div style="width:${near*100}%;height:100%;border-radius:13px;background:#ffc66b"></div>`,'border-radius:13px;background:#25314a');
   }else h+=card('#141d30','')+C(S.limit==null?'Chưa có giới hạn tốc độ':'Đúng tốc độ',52,1468,58,800,'',`width:1102px;text-align:center;color:${S.limit==null?'#f4f7fc':accent}`)
-     +C(S.est?`Tối đa ${S.limit} km/h theo luật (ước tính) · thấy biển thì bấm Lưu nhanh`:'Chưa có cảnh báo gần · lưu biển hoặc tải dữ liệu OSM',52,1570,34,400,'gray','width:1102px;text-align:center');
+     +C(S.est?`Tối đa ${S.limit} km/h theo luật (ước tính) · chạm biển để sửa`:'Biển sai hoặc chưa có? Chạm vào biển để sửa',52,1570,34,400,'gray','width:1102px;text-align:center');
   h+=box('btn',52,1735,532,160,I('navigation',48)+'Google','color:#7da0ff','data-act="gmaps"')
    +box(S.running?'btn red':'btn mint',622,1735,532,160,I(S.running?'square':'play',52)+(S.running?'Dừng':'Bật GPS'),'','data-act="gps"')
    +C('Lưu nhanh',55,1945,48,800)+C('Theo hướng xe',752,1957,32,400,'gray','width:399px;text-align:right');
@@ -414,7 +415,7 @@ const ACT={
   gps:()=>{if(S.running){window.PRO&&PRO.manualStop();stop()}else startGps()}, sim:()=>{tab='drive';startSim();go(null)},
   save:v=>{const [t,n]=v.split(':');quickSave(t,+n)}, clear:clearLimit,
   voice:()=>{heard='';go('voice');if(!DEMO)listen()}, voiceclose:()=>{rec&&rec.abort();rec=null;go(null)}, listen, cmd:command,
-  hud:()=>{land='hud';render()},carplay:()=>{land='carplay';render()},androidauto:()=>{land='androidauto';render()},
+  fixlimit:()=>openFix(), hud:()=>{land='hud';render()},carplay:()=>{land='carplay';render()},androidauto:()=>{land='androidauto';render()},
   landclose:()=>{land=null;render()},mirror:()=>{mirror=!mirror;render()},
   add:()=>{adding=true;pick=S.fix?{lat:S.lat,lng:S.lng}:null;go(null)}, addclose:()=>{adding=false;pick=null;go(null)},
   ptype:v=>{pType=v;render()},pval:v=>{pVal=+v;render()},

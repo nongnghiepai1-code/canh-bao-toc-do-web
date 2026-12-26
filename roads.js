@@ -28,9 +28,75 @@ function segment(p,a,b){
   const u=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
   return{d:Math.hypot(ax+u*dx,ay+u*dy),h:(Math.atan2(dx,dy)/R+360)%360};
 }
+/* dữ liệu đóng sẵn trong app (web/routes.js): các tuyến hay chạy quanh Đắk Lắk, có ngay cả khi mất sóng */
+const PACK=(()=>{
+  const C=.02,grid={ways:new Map(),main:new Map(),areas:new Map()};
+  const pairs=f=>{const g=[];for(let i=0;i<f.length;i+=2)g.push([f[i],f[i+1]]);return g};
+  const add=(m,g,v)=>{const keys=new Set();for(let i=1;i<g.length;i++){const [a,b]=g[i-1],[c,d]=g[i];
+    for(let x=Math.floor(Math.min(a,c)/C);x<=Math.floor(Math.max(a,c)/C);x++)for(let y=Math.floor(Math.min(b,d)/C);y<=Math.floor(Math.max(b,d)/C);y++)keys.add(x+','+y)}
+    for(const k of keys)(m.get(k)||m.set(k,[]).get(k)).push(v)};
+  const R_=window.ROUTES||{ways:[],main:[],areas:[]};
+  for(const [f,b,one,c] of R_.ways){const g=pairs(c);add(grid.ways,g,{f:f||null,b:b||null,one:!!one,g})}
+  for(const [type,one,lanes,c] of R_.main){const g=pairs(c);add(grid.main,g,{type,one:!!one,lanes,g})}
+  for(const c of R_.areas){const g=pairs(c);add(grid.areas,g,g)}
+  return(kind,p)=>{const out=new Set(),x=Math.floor(p.lat/C),y=Math.floor(p.lng/C);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const v of grid[kind].get((x+i)+','+(y+j))||[])out.add(v);
+    return[...out]};
+})();
+/* ---- biển sai thì sửa một chạm, app nhớ theo đúng đoạn đường và chiều đang chạy ---- */
+const XKEY='thang_fix_v1';
+let fixes=load(XKEY,{});
+const allWays=pos=>Roads.ways.concat(Roads.trip||[],window.OFF?OFF.ways(pos):[],PACK('ways',pos));
+function roadKey(pos,heading){
+  let best=null;
+  for(const w of allWays(pos).concat(near.roads,PACK('main',pos)))for(let i=1;i<w.g.length;i++){
+    const s=segment(pos,w.g[i-1],w.g[i]);if(s.d>25||(best&&s.d>=best.d))continue;
+    const fwd=angle(heading,s.h)<=35;
+    if(fwd||(!w.one&&angle(heading,(s.h+180)%360)<=35))best={d:s.d,w,fwd};
+  }
+  if(!best)return null;
+  const at=p=>p[0].toFixed(4)+','+p[1].toFixed(4),g=best.w.g;
+  return at(g[0])+'|'+at(g[g.length-1])+'|'+(best.fwd?1:0);
+}
+function openFix(){
+  if(!S.fix)return toast('Chưa có sóng GPS nên chưa sửa được.');
+  /* chốt đoạn đường lúc vừa chạm, xe chạy thêm trong khi chọn cũng không lệch */
+  const key=S.heading==null?null:roadKey(S,S.heading),box=document.createElement('div');
+  box.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,15,.94);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:14px;padding:20px';
+  const b=(t,v,round)=>`<button data-v="${v}" style="width:${round?'29%':'90%'};height:${round?'96px':'64px'};border-radius:${round?'26px':'20px'};border:${round?'7px solid #e5352f':'0'};background:${round?'#fff':'#25314a'};color:${round?'#111':'#fff'};font:800 ${round?34:20}px inherit">${t}</button>`;
+  box.innerHTML='<div style="width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800">Đoạn này biển ghi bao nhiêu?</div>'
+    +[40,50,60,70,80,90,100,120].map(v=>b(v,v,true)).join('')+(key&&fixes[key]?b('Bỏ số mình đã sửa',0):'')+b('Đóng',-1);
+  box.onclick=e=>{
+    const v=+(e.target.dataset.v??NaN);if(Number.isNaN(v))return;box.remove();
+    if(v<0)return;
+    if(!v){delete fixes[key];save(XKEY,fixes);S.limit=null;S.fromRoad=false;S.est=false;toast('Đã bỏ số sửa.');return render()}
+    if(!key){quickSave('speed',v);return}
+    fixes[key]=v;save(XKEY,fixes);S.limit=v;S.fromRoad=true;S.est=false;S.hold=null;S.over=S.speed>v+S.set.tol;
+    speak(`Em nhớ rồi, đoạn này tối đa ${v}`);toast(`Đã sửa: đoạn này tối đa ${v} km/h`);render();
+  };
+  document.body.append(box);
+}
+/* ---- báo trước khi giới hạn sắp giảm hoặc sắp vô khu dân cư ---- */
+let soon=null,soonCount=0,soonAt=0,townAt=0;
+const ahead=(m)=>({lat:S.lat+m*Math.cos(S.heading*R)/111320,lng:S.lng+m*Math.sin(S.heading*R)/(111320*Math.cos(S.lat*R))});
+function lookAhead(){
+  if(S.speed<20||S.heading==null||S.limit==null||S.over)return;
+  const now=Date.now();
+  let found=null;
+  for(const m of [150,250,350]){const r=matchRoad(ahead(m),S.heading);if(r&&r.limit<S.limit){found={limit:r.limit,m};break}}
+  if(found){
+    soonCount=soon===found.limit?soonCount+1:1;soon=found.limit;
+    if(soonCount>=2&&now-soonAt>90000){soonAt=now;speak(`Sắp tới đoạn giảm còn ${found.limit}, khoảng ${found.m} mét nữa`)}
+    return;
+  }
+  soon=null;soonCount=0;
+  if(S.limit<=60||now-townAt<180000)return;
+  const areas=near.areas.concat(PACK('areas',S)),inTown=p=>areas.some(g=>inside(p,g));
+  if(!inTown(S)&&inTown(ahead(300))){townAt=now;speak('Sắp vào khu dân cư, mình giảm tốc từ từ')}
+}
 function matchRoad(pos,heading){
   let best=null;
-  for(const w of Roads.ways.concat(Roads.trip||[],window.OFF?OFF.ways(pos):[]))for(let i=1;i<w.g.length;i++){
+  for(const w of allWays(pos))for(let i=1;i<w.g.length;i++){
     const s=segment(pos,w.g[i-1],w.g[i]);if(s.d>25||(best&&s.d>=best.d))continue;
     const fwd=angle(heading,s.h)<=35,back=!w.one&&angle(heading,(s.h+180)%360)<=35;
     if((fwd&&w.f)||(back&&w.b))best={d:s.d,limit:fwd?w.f:w.b};
@@ -92,7 +158,9 @@ function inside(p,g){
 }
 function estimate(pos,heading){
   let best=null,around=0;
-  for(const w of near.roads){
+  const live=near.at&&dist(pos,near.at)<1200;
+  const roads=live?near.roads:PACK('main',pos),areas=live?near.areas:PACK('areas',pos);
+  for(const w of roads){
     let close=Infinity;
     for(let i=1;i<w.g.length;i++){
       const s=segment(pos,w.g[i-1],w.g[i]);close=Math.min(close,s.d);
@@ -103,7 +171,7 @@ function estimate(pos,heading){
   if(!best)return null;
   const w=best.w,dual=w.one&&(w.lanes>=2||(!w.lanes&&(w.type==='trunk'||w.type==='primary')));
   /* không chắc thì lấy mức thấp: đường nhỏ, trong khu dân cư, hoặc nhiều ngã rẽ quanh xe */
-  const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||near.areas.some(g=>inside(pos,g));
+  const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||areas.some(g=>inside(pos,g));
   return town?(dual?60:50):(dual?90:80);
 }
 function followRoad(){
@@ -112,12 +180,15 @@ function followRoad(){
   if(S.speed<10||S.heading==null)return;
   if(S.hold&&dist(S,S.hold)<2000)return; /* biển do mình lưu được ưu tiên trong 2 km */
   if(S.hold){S.hold=null;S.limit=null}
+  const key=roadKey(S,S.heading);
+  if(key&&fixes[key]){S.limit=fixes[key];S.fromRoad=true;S.est=false;offRoad=0;lookAhead();return}
   const m=matchRoad(S,S.heading);
-  if(m){S.limit=m.limit;S.fromRoad=true;S.est=false;offRoad=0;return}
+  if(m){S.limit=m.limit;S.fromRoad=true;S.est=false;offRoad=0;lookAhead();return}
   if(S.fromRoad){if(++offRoad<5)return;S.limit=null;S.fromRoad=false}
   if(S.limit!=null&&!S.est)return;
   const e=estimate(S,S.heading);
   if(e==null){if(S.est&&++estMiss>=5){S.limit=null;S.est=false}return}
   estMiss=0;estCount=e===estLast?estCount+1:1;estLast=e;
   if(S.limit==null||estCount>=4){S.limit=e;S.est=true}
+  lookAhead();
 }

@@ -111,19 +111,30 @@ function fromGps(c,t){
   if(c.speed!=null&&c.speed>=0){f.speed=c.speed*3.6;f.raw=true}
   else if(dt>0&&dt<10&&d>Math.max(3,c.accuracy/3))f.speed=d/dt*3.6;
   if((f.heading==null||isNaN(f.heading))&&d>8)f.heading=bearing(lastRaw,f);
-  lastRaw={lat:f.lat,lng:f.lng,t};lastAt=Date.now();return f;
+  lastRaw={lat:f.lat,lng:f.lng,t};lastAt=Date.now();lostMoving=false;return f;
 }
-/* mất sóng GPS thì không giữ số tốc độ cũ trên màn hình */
-setInterval(()=>{
-  if(S.watch==null||!S.fix||Date.now()-lastAt<6000)return;
-  S.fix=false;S.speed=0;S.over=false;S.acc=null;S.near=null;win=[];speak('Mất tín hiệu GPS');toast('Mất tín hiệu GPS');render();
-},2000);
+/* Đứng yên thì iPhone ngưng gửi vị trí là chuyện thường, không phải mất sóng.
+   Đang chạy mà im 8 giây mới xoá số tốc độ; im hẳn 30 giây mới nói, và 5 phút mới nói lại. */
+let weakAt=0,lostMoving=false,lostSaid=0;
+function gpsWatch(now){
+  if(S.watch==null||!lastAt)return;
+  const quiet=now-lastAt,weak=now-weakAt<10000;
+  if(S.fix){
+    if(quiet<8000)return;
+    if(S.speed<8){ /* đang dừng */
+      if(S.speed||S.over){S.speed=0;S.over=false;win=[];render()}
+      return;
+    }
+    lostMoving=true;S.fix=false;S.speed=0;S.over=false;S.acc=null;S.near=null;win=[];toast(weak?'Sóng GPS yếu':'Đang dò lại GPS...');render();
+  }else if(lostMoving&&!weak&&quiet>30000&&now-lostSaid>300000){lostSaid=now;lostMoving=false;speak('Mất tín hiệu GPS');toast('Mất tín hiệu GPS')}
+}
+setInterval(()=>gpsWatch(Date.now()),2000);
 addEventListener('pagehide',()=>{if(S.trip&&!S.sim&&S.trip.km>.05){const t={...S.trip,end:Date.now()};save(TKEY,[t,...S.trips.filter(x=>x.start!==t.start)].slice(0,30))}});
 function startGps(){
   if(!window.isSecureContext||!navigator.geolocation)return toast('GPS chỉ chạy khi mở qua link HTTPS (hoặc localhost) trên trình duyệt có định vị.');
   begin();beep(false);toast('Đang dò sóng GPS...');
   window.CAR&&CAR(); /* đưa thẻ lên màn xe ngay khi còn đang mở app, chưa cần có sóng */
-  S.watch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{if(c.accuracy>60){S.acc=c.accuracy;return}onFix(fromGps(c,timestamp))},
+  S.watch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{if(c.accuracy>65){S.acc=c.accuracy;weakAt=Date.now();return}onFix(fromGps(c,timestamp))},
     e=>{if(e.code===1){stop();toast('Trình duyệt đang chặn quyền Vị trí. Hãy cho phép rồi bật GPS lại.')}else toast('Chưa bắt được sóng GPS, đang thử tiếp...')},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
   render();
 }

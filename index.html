@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://server.arcgisonline.com; connect-src 'self' https://overpass-api.de https://router.project-osrm.org https://nominatim.openstreetmap.org https://geocode.arcgis.com https://api.anthropic.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0f1c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Cảnh báo tốc độ</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div id="stage"><div id="scroll"><div id="page"></div></div><nav id="tabs"></nav></div>
+<div id="land"></div><div id="toast"></div>
+<input id="file" type="file" accept=".json,.gpx" hidden>
+<button id="fab" aria-label="Trợ lý">AI</button>
+<section id="panel" hidden></section>
+<div id="lock" hidden></div>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/lucide.min.js"></script>
+<script src="native.js"></script>
+<script src="engine.js"></script>
+<script src="roads.js"></script>
+<script src="ui.js"></script>
+<script src="feedback.js"></script>
+<script src="auth.js"></script>
+<script src="assistant.js"></script>
+</body>
+</html>

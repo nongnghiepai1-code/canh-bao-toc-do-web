@@ -1,0 +1,136 @@
+'use strict';
+/* Dữ liệu + GPS + cảnh báo. Ngưỡng lấy theo SpeedAlertEngine.swift của bản iPhone. */
+const DEMO = new URLSearchParams(location.search).get('demo');
+const KEY='viet_speed_alert_points_v1', TKEY='viet_speed_alert_trip_history_v1', SKEY='viet_speed_settings_v2';
+const load=(k,d)=>{if(DEMO)return d;try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{if(DEMO)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.')}};
+const S={
+  points:load(KEY,[]).filter(p=>!p.demo).map(p=>({...p,source:p.source||'manual'})), trips:load(TKEY,[]),
+  set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5},load(SKEY,{})),
+  running:false,speed:0,limit:null,lat:11.94187,lng:108.44666,fix:false,heading:null,acc:null,alt:null,
+  near:null,nearDist:Infinity,over:false,trip:null,watch:null,sim:null
+};
+const persist=()=>{save(KEY,S.points.filter(p=>!p.demo));save(SKEY,S.set)};
+const R=Math.PI/180;
+const dist=(a,b)=>{const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lng-a.lng)*R/2)**2;return 12742000*Math.asin(Math.min(1,Math.sqrt(x)))};
+const bearing=(a,b)=>(Math.atan2(Math.sin((b.lng-a.lng)*R)*Math.cos(b.lat*R),Math.cos(a.lat*R)*Math.sin(b.lat*R)-Math.sin(a.lat*R)*Math.cos(b.lat*R)*Math.cos((b.lng-a.lng)*R))/R+360)%360;
+const angle=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+const label=p=>p.type==='camera'?'Camera cảnh báo':p.type==='residential'?'Khu dân cư':`Biển tốc độ ${p.value} km/h`;
+
+let audio;
+function beep(urgent){if(!S.set.sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=urgent?880:587;o.type=urgent?'square':'sine';g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch(e){}}
+function speak(text,urgent){if(!S.set.sound)return;beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+
+function addPoint(type,value,lat,lng,heading){
+  const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};
+  S.points.unshift(p);if(type!=='camera'){S.limit=value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false}persist();return p;
+}
+function quickSave(type,value){
+  if(!S.fix){toast('Chưa có tín hiệu GPS nên chưa lưu được. Bấm "Bật GPS" trước.');return false}
+  const p=addPoint(type,value,S.lat,S.lng,S.speed>=10?S.heading:null);
+  speak('Đã lưu '+label(p));toast('Đã lưu: '+label(p));render();return true;
+}
+function clearLimit(){S.limit=null;S.over=false;S.hold=null;S.fromRoad=false;speak('Đã hết hạn chế tốc độ');toast('Đã xóa giới hạn tốc độ');render()}
+
+let spoken={},urgentCam={},lastOver=0,lastSlope=0,lastCurve=0,lastRest=0,altRef=null,headRef=null,win=[],prev=null;
+const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:800;
+function onFix(f){
+  const now=Date.now();
+  S.lat=f.lat;S.lng=f.lng;S.acc=f.acc;S.alt=f.alt;S.fix=true;if(f.heading!=null&&!isNaN(f.heading))S.heading=f.heading;
+  win.push(f.speed||0);if(win.length>3)win.shift();S.speed=Math.round(win.reduce((a,b)=>a+b,0)/win.length);
+  S.near=null;S.nearDist=Infinity;
+  for(const p of S.points){
+    if(window.FB&&FB.muted(p.id))continue;
+    if(S.set.dir&&S.speed>=10&&S.heading!=null&&p.heading!=null&&angle(S.heading,p.heading)>50)continue;
+    const d=dist(S,p);
+    /* bỏ qua điểm đã nằm phía sau xe */
+    if(S.speed>=10&&S.heading!=null&&d>30&&angle(S.heading,bearing(S,p))>100)continue;
+    if(d<S.nearDist){S.near=p;S.nearDist=d}
+    if(p.type==='camera'&&d<=120&&S.speed>=25&&now-(urgentCam[p.id]||0)>20000){urgentCam[p.id]=now;speak('Chú ý camera ngay phía trước',true)}
+    else if(d<=radius()&&now-(spoken[p.id]||0)>25000){
+      spoken[p.id]=now;window.FB&&FB.alert(p);
+      if(p.type!=='camera'){S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false}
+      speak(p.type==='camera'?`Chú ý phía trước ${Math.max(50,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
+    }
+  }
+  followRoad();
+  const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
+  if(S.over&&now-lastOver>6500){lastOver=now;speak(`Cảnh báo vượt tốc độ. Giới hạn ${S.limit} ki lô mét trên giờ`,true)}
+  if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
+  if(S.set.slope&&S.alt!=null){if(!altRef)altRef={lat:S.lat,lng:S.lng,alt:S.alt};else{const h=dist(altRef,S);if(h>=120){if((altRef.alt-S.alt)/h>=.08&&S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}altRef={lat:S.lat,lng:S.lng,alt:S.alt}}}}
+  if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
+  if(S.set.rest&&S.trip&&now-S.trip.start>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
+  window.FB&&FB.fix(!was&&S.over);
+  if(window.onDrive)onDrive();
+}
+let wake;
+const keepAwake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(S.running&&document.visibilityState==='visible')keepAwake()});
+function begin(){lastRaw=null;lastAt=Date.now();S.hold=null;S.running=true;S.trip={start:Date.now(),km:0,max:0,over:0};prev=null;win=[];altRef=headRef=null;keepAwake()}
+/* nhiều máy không trả speed/heading: tính từ hai vị trí liên tiếp */
+let lastRaw=null,lastAt=0;
+function fromGps(c,t){
+  const f={lat:c.latitude,lng:c.longitude,speed:0,heading:c.heading,acc:c.accuracy,alt:c.altitude};
+  const d=lastRaw?dist(lastRaw,f):0,dt=lastRaw?(t-lastRaw.t)/1000:0;
+  if(c.speed!=null&&c.speed>=0)f.speed=c.speed*3.6;
+  else if(dt>0&&dt<10&&d>Math.max(3,c.accuracy/3))f.speed=d/dt*3.6;
+  if((f.heading==null||isNaN(f.heading))&&d>8)f.heading=bearing(lastRaw,f);
+  lastRaw={lat:f.lat,lng:f.lng,t};lastAt=Date.now();return f;
+}
+/* mất sóng GPS thì không giữ số tốc độ cũ trên màn hình */
+setInterval(()=>{
+  if(S.watch==null||!S.fix||Date.now()-lastAt<6000)return;
+  S.fix=false;S.speed=0;S.over=false;S.acc=null;S.near=null;win=[];speak('Mất tín hiệu GPS');toast('Mất tín hiệu GPS');render();
+},2000);
+addEventListener('pagehide',()=>{if(S.trip&&!S.sim&&S.trip.km>.05){const t={...S.trip,end:Date.now()};save(TKEY,[t,...S.trips.filter(x=>x.start!==t.start)].slice(0,30))}});
+function startGps(){
+  if(!window.isSecureContext||!navigator.geolocation)return toast('GPS chỉ chạy khi mở qua link HTTPS (hoặc localhost) trên trình duyệt có định vị.');
+  begin();beep(false);toast('Đang dò sóng GPS...');
+  S.watch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{if(c.accuracy>60){S.acc=c.accuracy;return}onFix(fromGps(c,timestamp))},
+    e=>{if(e.code===1){stop();toast('Trình duyệt đang chặn quyền Vị trí. Hãy cho phép rồi bật GPS lại.')}else toast('Chưa bắt được sóng GPS, đang thử tiếp...')},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+  render();
+}
+function startSim(){
+  stop();begin();let i=0;
+  const at={lat:S.lat,lng:S.lng};
+  if(!S.points.some(p=>p.demo)){[['speed',50,.0035],['camera',0,.007]].forEach(([t,v,d])=>S.points.push({id:'sim_'+t,type:t,value:v,lat:at.lat,lng:at.lng+d,heading:90,source:'manual',demo:true}))}
+  S.sim=setInterval(()=>{i++;onFix({lat:at.lat,lng:at.lng+i*.00014,speed:i%40<25?48:58,heading:90,acc:4,alt:1500})},1000);
+  toast('Đang chạy mô phỏng. Bấm "Dừng GPS" để thoát.');render();
+}
+function stop(){
+  if(S.watch!=null)navigator.geolocation.clearWatch(S.watch);clearInterval(S.sim);
+  const simulated=!!S.sim;S.watch=S.sim=null;
+  if(S.trip&&!simulated&&S.trip.km>.05){S.trips=S.trips.filter(x=>x.start!==S.trip.start);S.trips.unshift({...S.trip,end:Date.now()});S.trips=S.trips.slice(0,30);save(TKEY,S.trips)}
+  S.points=S.points.filter(p=>!p.demo);
+  if(simulated){S.fix=false;S.near=null;S.limit=null}
+  S.hold=null;
+  S.trip=null;S.running=false;S.speed=0;S.over=false;wake&&wake.release().catch(()=>{});persist();render();
+}
+
+function merge(list){
+  let n=0;
+  for(const p of list){
+    if(!(Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&(p.type!=='speed'||(p.value>=5&&p.value<=150))))continue;
+    if(!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||!['speed','camera','residential'].includes(p.type))continue;
+    if(S.points.some(q=>q.type===p.type&&q.value===p.value&&Math.abs(q.lat-p.lat)<.00025&&Math.abs(q.lng-p.lng)<.00025))continue;
+    S.points.push({id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type:p.type,value:Number(p.value)||0,lat:p.lat,lng:p.lng,heading:Number.isFinite(p.heading)?p.heading:null,source:p.source});n++;
+  }
+  persist();return n;
+}
+function importText(text){
+  if(text.length>2e6)return toast('File quá lớn (tối đa 2 MB).');
+  try{
+    let list;
+    if(text.trim().startsWith('<')){
+      list=[...new DOMParser().parseFromString(text,'text/xml').querySelectorAll('wpt')].map(w=>{const name=w.querySelector('name')?.textContent||'',v=parseInt(name.match(/\d{2,3}/)),cam=/cam/i.test(name),res=/dân cư/i.test(name);return{type:cam?'camera':res?'residential':'speed',value:cam?0:v||50,lat:parseFloat(w.getAttribute('lat')),lng:parseFloat(w.getAttribute('lon'))}}).filter((p,i)=>p.type!=='speed'||p.value);
+    }else list=JSON.parse(text);
+    const n=merge(list.slice(0,5000).map(p=>({...p,source:'import'})));toast(`Đã nhập ${n} điểm mới.`);render();
+  }catch(e){toast('File không đúng định dạng JSON / GPX.')}
+}
+function exportJson(){
+  if(!S.points.length)return toast('Chưa có điểm nào để xuất.');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S.points,null,2)],{type:'application/json'}));
+  a.download=`diem_canh_bao_${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+let toastT;
+function toast(m){const e=document.getElementById('toast');e.textContent=m;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',3200)}

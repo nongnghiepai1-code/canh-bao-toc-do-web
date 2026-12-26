@@ -1,0 +1,363 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const vn=(n,d=1)=>n.toFixed(d).replace('.',',');
+const I=(n,s=48,c='currentColor',w=2)=>`<i data-lucide="${n}" data-s="${s}" style="color:${c};stroke-width:${w};display:block;width:${s}px;height:${s}px"></i>`;
+const icons=()=>{if(!window.lucide)return;lucide.createIcons();document.querySelectorAll('svg[data-s]').forEach(e=>{e.setAttribute('width',e.dataset.s);e.setAttribute('height',e.dataset.s)})};
+/* phần tử đặt đúng toạ độ ảnh mẫu (rộng 1206) */
+const T=(x,y,html,style='',cls='')=>`<div class="a ${cls}" style="left:${x}px;top:${y}px;${style}">${html}</div>`;
+const box=(cls,x,y,w,h,html='',style='',attr='')=>`<${cls.startsWith('btn')?'button':'div'} ${attr} class="${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${style}">${html}</${cls.startsWith('btn')?'button':'div'}>`;
+const sign=(x,y,d,v,font,attr='')=>`<div ${attr} class="sign num" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;border-width:${Math.max(6,d*.075)}px;font-size:${font}px">${v??'--'}</div>`;
+const C=(t,x,y,s,w=400,c='',extra='')=>T(x,y,t,`font-size:${s}px;font-weight:${w};line-height:1.3;${extra}`,c);
+const header=(title,sub,icon,act)=>`<div class="a h1">${title}</div><div class="a sub gray">${sub}</div>`+(icon?`<button class="ic" data-act="${act}" style="left:1090px;top:133px;width:106px;height:106px">${I(icon,58)}</button>`:'');
+
+function gauge(cx,cy,r,w,value,id,max=120){
+  const p=(a,rr)=>[cx+rr*Math.cos(a*R),cy+rr*Math.sin(a*R)];
+  const arc=(a,b,rr=r)=>`M${p(a,rr)}A${rr} ${rr} 0 ${b-a>180?1:0} 1 ${p(b,rr)}`;
+  const f=Math.max(.001,Math.min(value/max,1)),end=140+260*f;
+  let ticks='';for(let i=0;i<=52;i++){const a=140+5*i,big=i%4===0;ticks+=`<path d="M${p(a,r+w/2+(big?-1:3))}L${p(a,r+w/2+(big?26:17))}" stroke="${big?'#91a3b8':'#4a5a6e'}" stroke-width="${big?5:3}"/>`}
+  const red=S.over;
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx-r}" y1="${cy+r*.7}" x2="${cx}" y2="${cy-r}"><stop stop-color="${red?'#ff5563':'#3ee6c1'}"/><stop offset="1" stop-color="${red?'#ffab80':'#3ee6c1'}"/></linearGradient></defs>${ticks}
+  <path d="${arc(140,400)}" fill="none" stroke="#263747" stroke-width="${w}"/><path d="${arc(140,end)}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round"/><circle cx="${p(end,r)[0]}" cy="${p(end,r)[1]}" r="${w/2+2}" fill="${red?'#ffd5c8':'#cffff0'}"/>`;
+}
+const compass=h=>h==null?'':`${Math.round(h)}°&nbsp; ${['N','NE','E','SE','S','SW','W','NW'][Math.round(h/45)%8]}`;
+const status=()=>S.over?['Đang vượt quá tốc độ!','#ff7b85','shield-alert']:S.limit==null?['Chưa có giới hạn tốc độ','#919db0','shield']:['Trong giới hạn tốc độ','#3ee6c1','shield-check'];
+function alertInfo(){
+  const p=S.near;if(!p||S.nearDist>Math.max(radius(),DEMO?400:0))return null;
+  return {icon:p.type==='camera'?'camera':p.type==='residential'?'house':'gauge',title:p.type==='camera'?'Camera phía trước':p.type==='residential'?'Khu dân cư phía trước':`Biển ${p.value} phía trước`,
+    sub:p.heading!=null&&S.heading!=null&&angle(p.heading,S.heading)<=50?'Cùng chiều di chuyển':'Điểm đã lưu',d:S.nearDist>=1000?vn(S.nearDist/1000):Math.round(S.nearDist),u:S.nearDist>=1000?'km':'m'};
+}
+
+/* ---------- các màn hình ---------- */
+const V={};
+V.drive=()=>{
+  const a=alertInfo(),over=S.over,dim=over?'#e3a4a8':'#8d9ab3',accent=over?'#ff4d55':'#3ee6c1';
+  const cx=603,cy=760,r=450,p=d=>[cx+r*Math.cos(d*R),cy+r*Math.sin(d*R)];
+  const arc=(x,y)=>`M${p(x)}A${r} ${r} 0 ${y-x>180?1:0} 1 ${p(y)}`;
+  const end=135+270*Math.max(.002,Math.min(S.speed/120,1));
+  let h=C(`<span class="dot"></span>${S.fix?'GPS tốt':S.running?'Đang dò GPS':'GPS đang tắt'}${S.acc!=null&&S.fix?` · ± ${Math.round(S.acc)} m`:''}`,66,118,34,700,'',`color:${S.fix?accent:dim}`)
+   +C('Cảnh báo tốc độ',64,170,58,800)+(compass(S.heading)?C(compass(S.heading),600,128,34,700,'',`width:380px;text-align:right;color:${dim}`):'')
+   +`<button class="ic" data-act="sound" style="left:1018px;top:122px;width:124px;height:124px;border-radius:40px">${I(S.set.sound?'volume-2':'volume-x',60)}</button>`
+   +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
+   +T(203,520,`<b class="num">${S.speed}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
+   +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
+   +sign(453,1045,300,S.limit,130);
+  const card=(bg,html)=>box('a',52,1390,1102,300,html,`background:${bg};border-radius:72px`);
+  if(over)h+=card('#ff4d55','')+C('Giảm tốc độ',52,1442,104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
+  else if(a){
+    const near=Math.max(.04,Math.min(1-S.nearDist/radius(),1));
+    h+=card('#141d30','')+`<div class="a" style="left:104px;top:1442px;width:136px;height:136px;border-radius:50%;background:#ffc66b;padding:33px">${I(a.icon,70,'#0a0f1c',2.4)}</div>`
+     +C(a.title,276,1450,46,800)+C(a.sub,276,1518,36,400,'',`color:${dim}`)
+     +T(760,1470,`<b style="font-size:72px">${a.d}</b> <b style="font-size:36px">${a.u}</b>`,'width:342px;text-align:right','gold')
+     +box('a',104,1620,998,26,`<div style="width:${near*100}%;height:100%;border-radius:13px;background:#ffc66b"></div>`,'border-radius:13px;background:#25314a');
+  }else h+=card('#141d30','')+C(S.limit==null?'Chưa có giới hạn tốc độ':'Đúng tốc độ',52,1468,58,800,'',`width:1102px;text-align:center;color:${S.limit==null?'#f4f7fc':accent}`)
+     +C('Chưa có cảnh báo gần · lưu biển hoặc tải dữ liệu OSM',52,1570,34,400,'gray','width:1102px;text-align:center');
+  h+=box('btn',52,1735,532,160,I('mic',52)+'Giọng nói','','data-act="voice"')
+   +box(S.running?'btn red':'btn mint',622,1735,532,160,I(S.running?'square':'play',52)+(S.running?'Dừng GPS':'Bật GPS'),'','data-act="gps"')
+   +C('Lưu nhanh',55,1945,48,800)+C('Theo hướng xe',752,1957,32,400,'gray','width:399px;text-align:right');
+  [40,50,60,80,90,100,120].forEach((v,i)=>{const x=[52,427.5,803][i%3],y=2030+Math.floor(i/3)*140;h+=box('btn',x,y,351,123,sign(127,14,95,v,40),'',`data-act="save" data-v="speed:${v}"`)});
+  h+=box('btn',427.5,2310,351,123,I('camera',48)+'Camera','color:#ffc66b','data-act="save" data-v="camera:0"')+box('btn',803,2310,351,123,I('house',48)+'Dân cư','color:#7da0ff','data-act="save" data-v="residential:50"')
+   +box('btn',52,2465,532,131,I('scan-line',48)+'HUD kính lái','','data-act="hud"')+box('btn',622,2465,532,131,I('circle-off',48)+'Hết giới hạn','','data-act="clear"');
+  return [h,2900];
+};
+
+let navi=null,pick=null,adding=false,pType='speed',pVal=60;
+const searchBar=(ph,val)=>box('a',55,304,1097,129,'','border:2.5px solid #2e3d51;border-radius:45px;background:#1b2534')+T(97,344,I('search',52,'#919db0'))
+  +`<input id="q" type="text" class="a" enterkeyhint="search" placeholder="${ph}" value="${esc(val)}" style="left:192px;top:338px;width:820px;height:62px;font-size:37px">`
+  +`<button class="a" data-act="qclear" style="left:1052px;top:343px">${I('x',50,'#919db0')}</button>`;
+const zoomBtns=y=>['plus','minus','locate-fixed'].map((n,i)=>`<button class="ic" data-act="${n}" style="left:1006px;top:${y+i*126}px;width:110px;height:110px;z-index:2">${I(n,56)}</button>`).join('');
+V.map=()=>{
+  if(adding){
+    let h=header('Thêm điểm','Đánh dấu vị trí cảnh báo','x','addclose')+searchBar('Tìm địa điểm','')+`<div id="mapslot" data-y="463" data-h="978"></div>`
+     +box('a',85,496,1037,105,`<div style="padding:27px 32px;display:flex;gap:26px;font-size:36px;font-weight:700;line-height:50px">${I('crosshair',50,'#84e6ff')}Chạm bản đồ để chọn vị trí</div>`,'border:2.5px solid #33475c;border-radius:34px;background:#152130ee;z-index:2')+zoomBtns(995)
+     +box('card',55,1471,1097,653)+box('a',554,1494,98,11,'','background:#66758a;border-radius:6px')+C('Điểm mới',99,1531,48,800)
+     +box('a',759,1526,349,72,pick?'Đã chọn vị trí':'Chưa chọn',`border:2.5px solid #2c6354;background:#12352f;color:#3ee6c1;border-radius:40px;text-align:center;line-height:68px;font-size:32px;font-weight:700`)
+     +T(103,1617,I('locate-fixed',44,'#919db0'))+C(pick?`${pick.lat.toFixed(5)}, ${pick.lng.toFixed(5)}`:'Chạm vào bản đồ phía trên',167,1617,34,400,'gray num')
+     +box('seg',98,1690,1010,114,[['speed','Biển tốc độ'],['camera','Camera'],['residential','Dân cư']].map(([k,n])=>`<button data-act="ptype" data-v="${k}" class="${pType===k?'on':''}">${n}</button>`).join(''));
+    if(pType==='speed')[40,50,60,80,90].forEach((v,i)=>h+=box('btn',98+i*204.2,1833,188,136,sign(42,16,101,v,44),pVal===v?'background:#2e435f;border-color:#779dff':'background:#151e2b',`data-act="pval" data-v="${v}"`));
+    h+=box('btn',98,2000,465,97,I('x',48)+'Hủy','','data-act="addclose"')+box('btn mint',589,2000,519,97,I('map-pin-plus',48)+'Lưu điểm','','data-act="addsave"')
+     +box('btn',55,2162,1097,122,I('download',48)+'Tải biển báo OpenStreetMap · 5 km','','data-act="osm"');
+    return [h,2576];
+  }
+  const n=navi,s=n&&n.steps[n.i],a=alertInfo();
+  let h=header('Dẫn đường','Điểm đến và cảnh báo',S.set.sound?'volume-2':'volume-x','sound')+searchBar('Tìm điểm đến',n?n.name:'')+`<div id="mapslot" data-y="463" data-h="1407"></div>`;
+  if(s)h+=box('a',85,496,1037,275,'','border:2.5px solid #4d7194;border-radius:55px;background:linear-gradient(100deg,#213556ee,#1b2a46ee);z-index:2')
+    +box('a',120,540,169,168,`<div style="padding:36px">${I(s.icon,92)}</div>`,'border-radius:45px;background:linear-gradient(135deg,#3c6fe0,#2c4ea8);border:2.5px solid #7aa4ff;z-index:2')
+    +C(`<b>${s.dist>=1000?vn(s.dist/1000)+' km':Math.round(s.dist)+' m'}</b>`,329,529,40,800,'cyan','z-index:2')+C(s.turn,329,582,68,800,'','z-index:2')+C(esc(s.road),329,674,35,400,'gray','z-index:2;max-width:700px;overflow:hidden')+T(1038,612,I('chevron-right',54,'#84e6ff'),'z-index:2');
+  else h+=`<button class="ic" data-act="add" style="left:85px;top:496px;height:105px;width:380px;z-index:2;font-size:36px;font-weight:700;gap:20px">${I('map-pin-plus',48,'#84e6ff')}Thêm điểm</button>`;
+  h+=zoomBtns(1269)+box('a',85,1573,354,184,'','border:2.5px solid #435a74;border-radius:45px;background:#131c2bf2;z-index:2')
+   +C(`<b>${S.speed}</b>`,103,1580,92,800,'','z-index:2;line-height:1.3')+C('km/h',126,1688,30,400,'gray','z-index:2')+sign(300,1604,118,S.limit,50,'style="z-index:2"').replace('style="z-index:2" class="sign num" style="','class="sign num" style="z-index:2;');
+  if(a)h+=box('a',85,1776,1037,69,'','border:2.5px solid #97713f;border-radius:25px;background:#4a3825;z-index:2')+T(112,1791,I(a.icon,40,'#ffc66b'),'z-index:2')+C(a.title,175,1788,32,700,'gold','z-index:2')+T(700,1788,`<b>${a.d} ${a.u}</b>`,'width:394px;text-align:right;font-size:34px;z-index:2','gold');
+  h+=box('card',55,1899,1097,384)+C(n?'ĐANG DẪN ĐẾN':'CHƯA CHỌN ĐIỂM ĐẾN',96,1925,30,700,'gray')+C(n?esc(n.name):'Nhập địa điểm ở ô tìm kiếm',96,1975,50,800,'','max-width:890px;overflow:hidden;text-overflow:ellipsis')
+   +(n?`<button class="ic" data-act="navend" style="left:1014px;top:1932px;width:96px;height:96px">${I('x',52)}</button>`:'')+`<div class="line" style="left:96px;top:2062px;width:1011px;background:#2e4355"></div>`
+   +T(99,2085,`<b style="font-size:74px">${n?vn(n.km):'--'}</b> <span class="gray" style="font-size:34px">km</span>`)+C('Quãng đường',99,2197,32,400,'gray')
+   +T(480,2085,`<b style="font-size:74px" class="green">${n?n.min:'--'}</b> <span class="gray" style="font-size:36px;margin-left:12px">phút</span>`)+C('Thời gian dự kiến',480,2197,32,400,'gray')
+   +box('btn mint',877,2099,233,115,I('locate-fixed',44)+'Về xe','','data-act="locate-fixed"');
+  return [h,2576];
+};
+
+let filter='all';
+const counts=()=>['manual','osm','import'].map(s=>S.points.filter(p=>p.source===s).length);
+V.points=()=>{
+  const c=DEMO?[72,48,8]:counts(),total=c[0]+c[1]+c[2],list=S.points.filter(p=>filter==='all'||p.type===filter);
+  let h=header('Điểm đã lưu','Dữ liệu ngoại tuyến','trash-2','wipe')+box('card',55,304,1097,398)+C('TỔNG ĐIỂM CẢNH BÁO',96,344,30,700,'gray')
+   +T(96,405,`<b style="font-size:154px;line-height:188px">${total}</b><span class="gray" style="font-size:42px;margin-left:34px">điểm</span>`);
+  let x=96;['#77f7d4','#779dff','#ffc66b'].forEach((col,i)=>{const w=total?Math.max(c[i]?38:0,449*c[i]/total):0;h+=box('a',x,614,w,16,'',`background:${col};border-radius:8px`);x+=w+(w?9:0)});
+  ['Tự lưu','OSM','Nhập'].forEach((n,i)=>h+=T(688,371+i*96,`<span class="dot" style="color:${['#3ee6c1','#779dff','#ffc66b'][i]}"></span><span class="gray">${n}</span>`,'font-size:35px')+T(900,367+i*96,`<b>${c[i]}</b>`,'width:207px;text-align:right;font-size:50px'));
+  h+=box('btn',55,734,532,124,I('download',48)+'Nhập JSON / GPX','','data-act="import"')+box('btn',619,734,533,124,I('upload',48)+'Xuất JSON','','data-act="export"')
+   +box('seg',55,890,1097,116,[['all','Tất cả'],['speed','Tốc độ'],['camera','Camera'],['residential','Dân cư']].map(([k,n])=>`<button data-act="filter" data-v="${k}" class="${filter===k?'on':''}">${n}</button>`).join(''))
+   +C('Danh sách điểm',55,1035,48,800)+C(`${DEMO?128:list.length} điểm`,752,1047,32,400,'gray','width:399px;text-align:right');
+  const rows=Math.max(list.length,1),H=list.length?rows*186.4+33:200;
+  h+=box('card soft',55,1123,1097,H);
+  if(!list.length)h+=C('Chưa có điểm nào trong mục này.',55,1195,34,400,'gray','width:1097px;text-align:center');
+  list.slice(0,200).forEach((p,i)=>{const y=1157+i*186.4;
+    h+=box('a',91,y,123,123,p.type==='speed'?sign(11,11,101,p.value,44):`<div style="padding:32px">${I(p.type==='camera'?'camera':'house',58,p.type==='camera'?'#ffc66b':'#7da0ff')}</div>`,`border-radius:35px;background:${p.type==='speed'?'#3a2634':p.type==='camera'?'#4a3825':'#253a52'}`)
+     +C(label(p),249,y-4,39,700)+C(`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.heading!=null?' · '+Math.round(p.heading)+'°':''}`,249,y+57,30,400,'gray num')+C(p.source==='osm'?'OSM':p.source==='import'?'NHẬP GPX':'TỰ LƯU',249,y+101,27,700,'cyan')
+     +T(1060,y+40,I('chevron-right',50,'#66758a'))+`<button class="a" data-act="point" data-v="${esc(p.id)}" style="left:55px;top:${y-25}px;width:1097px;height:180px"></button>`
+     +(i<list.length-1?`<div class="line" style="left:91px;top:${y+157}px;width:1025px"></div>`:'')});
+  return [h,Math.max(2576,1123+H+303)];
+};
+
+V.trips=()=>{
+  const t=S.trips,km=DEMO?486.2:t.reduce((a,b)=>a+b.km,0),over=DEMO?3:t.reduce((a,b)=>a+b.over,0);
+  let h=header('Hành trình','Nhật ký di chuyển')+box('card',55,304,1097,527)+C('TỔNG QUÃNG ĐƯỜNG',99,344,30,700,'gray')+T(1018,358,I('route',80,'#3ee6c1'))
+   +T(99,399,`<b style="font-size:146px;line-height:178px;letter-spacing:-2px">${vn(km)}</b><span class="gray" style="font-size:50px;margin-left:8px">km</span>`)
+   +`<div class="line" style="left:99px;top:607px;width:1008px;background:#2e4a60"></div><div class="a" style="left:596px;top:650px;width:2.5px;height:142px;background:#2e4a60"></div>`
+   +C(`<b>${DEMO?24:t.length}</b>`,99,637,76,800)+C('Chuyến đã lưu',99,752,32,400,'gray')+C(`<b>${over}</b>`,658,637,76,800,'gold')+C('Lần vượt tốc',658,752,32,400,'gray');
+  const c=S.trip;
+  h+=box('a',55,862,1097,218,'',`border:2.5px solid ${c?'#376b59':'#2b384a'};border-radius:48px;background:${c?'linear-gradient(100deg,#173830,#132a29)':'#121a26'}`)
+   +C(`<span class="dot"></span>${c?'Đang ghi hành trình':'Chưa ghi — bật GPS để bắt đầu'}`,96,901,32,700,c?'green':'gray')+T(96,970,`<b>${c?vn(c.km):'0,0'} km</b>`,'font-size:52px',c?'green':'gray')+C(`Max ${c?c.max:0} km/h · ${c?c.over:0} lần vượt`,307,986,30,400,'gray')+T(1011,934,I('activity',92,c?'#3ee6c1':'#66758a'))
+   +C('Chuyến đã lưu',55,1117,48,800);
+  const H=t.length?t.length*202.7+55:200;h+=box('card soft',55,1197,1097,H);
+  if(!t.length)h+=C('Chưa có chuyến nào.',55,1270,34,400,'gray','width:1097px;text-align:center');
+  t.forEach((r,i)=>{const y=1260+i*202.7,d=new Date(r.start),z=n=>String(n).padStart(2,'0');
+    h+=box('a',91,y,115,115,`<div style="padding:28px">${I('route',59,'#779dff')}</div>`,'border-radius:34px;background:#253a52')
+     +C(`${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()}`,238,y-3,37,700)+C(`${z(d.getHours())}:${z(d.getMinutes())} · ${Math.max(1,Math.round((r.end-r.start)/60000))} phút`,238,y+51,30,400,'gray')+C(`Max ${r.max} km/h`,238,y+100,30,400,'gray')+C(`${r.over} lần vượt tốc`,496,y+100,30,400,r.over?'gold':'green')
+     +T(700,y-4,`<b>${vn(r.km)}</b>`,'width:410px;text-align:right;font-size:64px')+C('km',700,y+80,30,400,'gray','width:410px;text-align:right')+(i<t.length-1?`<div class="line" style="left:91px;top:${y+149}px;width:1025px"></div>`:'')});
+  return [h,Math.max(2576,1197+H+310)];
+};
+
+V.settings=()=>{
+  const s=S.set,sw=(k,y)=>`<button class="sw ${s[k]?'on':''}" data-act="toggle" data-v="${k}" style="left:990px;top:${y}px"></button>`;
+  const row=(icon,y)=>box('a',93,y,82,82,`<div style="padding:17px">${I(icon,48,'#779dff')}</div>`,'border-radius:25px;background:#23354e');
+  const ln=y=>`<div class="line" style="left:96px;top:${y}px;width:1014px"></div>`;
+  const c=DEMO?[72,48,8]:counts(),total=c[0]+c[1]+c[2];
+  let h=header('Cài đặt','Cảnh báo và chẩn đoán','shield-check','')+box('card soft',55,304,1097,464)+C('Cảnh báo tốc độ',96,323,45,800)
+   +row('radar',408)+C('Tự giãn khoảng cách',208,408,36,700)+C('Theo tốc độ hiện tại',208,452,30,400,'gray')+sw('auto',416)+ln(503)
+   +row('gauge',529)+C('Dung sai vượt tốc',208,528,36,700)+C('Theo biển giới hạn',208,572,30,400,'gray')+box('a',923,529,185,78,`+${s.tol} km/h`,'border:2.5px solid #34466a;border-radius:40px;background:#202d4a;color:#7da0ff;text-align:center;line-height:74px;font-size:32px;font-weight:700','data-act="tol"')+ln(624)
+   +row('navigation',652)+C('Lọc theo hướng xe',208,652,36,700)+C('Hạn chế cảnh báo nhầm',208,696,30,400,'gray')+sw('dir',660)
+   +box('card soft',55,800,1097,440)+C('An toàn đường dài',96,822,45,800)+row('mountain',907)+C('Cảnh báo đổ đèo',208,926,36,700)+sw('slope',915)+ln(1008)
+   +row('route',1028)+C('Cảnh báo cua gấp',208,1046,36,700)+sw('curve',1036)+ln(1128)+row('coffee',1151)+C('Nhắc nghỉ sau 2 giờ',208,1170,36,700)+sw('rest',1159)
+   +box('card soft',55,1271,1097,429)+C('Giọng nói tiếng Việt',96,1293,45,800)+row('volume-2',1376)+C('Âm thanh & giọng nói',208,1394,36,700)+sw('sound',1384)+C('Tốc độ đọc',96,1490,32,400,'gray')
+   +`<input type="range" id="rate" class="a" min="0" max="1" step=".05" value="${s.rate}" style="--p:${s.rate*100}%;left:304px;top:1501px;width:694px">`+T(1000,1486,`<b id="rv">${vn(s.rate,2)}</b>`,'width:110px;text-align:right;font-size:33px')
+   +box('btn',96,1567,1015,102,I('play',48)+'Phát thử giọng nói','','data-act="test"')
+   +box('card',55,1731,1097,544)+C('GPS & dữ liệu',96,1756,45,800)+C(`<span class="dot"></span>${S.fix?'Khả dụng':'Chưa có tín hiệu'}`,828,1767,32,700,S.fix?'green':'gray');
+  [['Sai số',S.acc!=null?`±${Math.round(S.acc)} m`:'--'],['Độ cao',S.alt!=null?`${Math.round(S.alt)} m`:'--'],['Hướng',S.heading!=null?`${Math.round(S.heading)}°`:'--'],['Điểm lưu',total]].forEach(([n,v],i)=>h+=box('a',93+i*257.6,1847,242,181,`<div class="gray" style="font-size:30px;margin-top:22px">${n}</div><div class="num cyan" style="font-size:46px;font-weight:800;margin-top:30px">${v}</div>`,'border:2.5px solid #33475c;border-radius:30px;background:#202c3d;text-align:center'));
+  h+=C('Tọa độ',96,2075,32,400,'gray')+T(500,2075,`<b>${S.fix?S.lat.toFixed(5)+', '+S.lng.toFixed(5):'--'}</b>`,'width:608px;text-align:right;font-size:32px')+ln(2139)+C('Nguồn dữ liệu',96,2171,32,400,'gray')+C(`Tự lưu ${c[0]} · OSM ${c[1]} · Nhập ${c[2]}`,400,2171,32,700,'','width:708px;text-align:right')
+   +box('btn',55,2390,1097,115,I('car',48)+'Màn hình Apple CarPlay','','data-act="carplay"')+box('btn',55,2525,1097,115,I('monitor-smartphone',48)+'Màn hình Android Auto','','data-act="androidauto"')+box('btn',55,2660,1097,115,I('route',48)+'Chạy mô phỏng thử cảnh báo','','data-act="sim"')
+   +C(`Dữ liệu đường OSM: ${Roads.at?Roads.ways.length+' đoạn, tải ngày '+new Date(Roads.at).toLocaleDateString('vi-VN'):'chưa tải'}<br>Camera OSM ở Việt Nam còn rất ít. Luôn làm theo biển báo thực tế.`,55,2800,30,400,'gold','width:1097px;text-align:center;line-height:1.6');
+  return [h,3200];
+};
+
+let rec=null,heard='';
+V.voice=()=>{
+  const on=!!rec||DEMO;
+  let h=header('Giọng nói','Trợ lý rảnh tay · Tiếng Việt','x','voiceclose')+C(`<span class="dot"></span>${on?'Micro đang hoạt động':'Micro đang tắt'}`,0,336,33,700,on?'green':'gray','width:1206px;text-align:center');
+  let dots='';[[542,446],[723,462],[871,566],[948,731],[932,912],[828,1060],[664,1137],[483,1121],[334,1017],[257,853],[273,672],[377,523]].forEach(([x,y],i)=>dots+=`<circle cx="${x}" cy="${y}" r="5" fill="${i%3?'#56779f':'#3ee6c1'}"/>`);
+  let bars='';[10,28,38,70,45,93,62,128,83,141,101,72,120,67,45,80,33,57,31,18].forEach((v,i)=>bars+=`<rect x="${365+i*24.7}" y="${1181-v/2}" width="13" height="${v}" rx="6.5" fill="url(#wv)"/>`);
+  h+=`<svg class="a" style="left:0;top:0;pointer-events:none" width="1206" height="1260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#8ff4e8"/><stop offset=".4" stop-color="#55c3da"/><stop offset=".65" stop-color="#4361b4"/><stop offset="1" stop-color="#1d2a5c"/></linearGradient><linearGradient id="wv" gradientUnits="userSpaceOnUse" x1="0" y1="1110" x2="0" y2="1250"><stop stop-color="#83b4ff"/><stop offset="1" stop-color="#77f7d4"/></linearGradient></defs>
+  <g fill="none"><circle cx="603" cy="792" r="359" stroke="#202e45" stroke-width="3"/><circle cx="603" cy="792" r="299" stroke="#2c3e68" stroke-width="3"/><path d="M354 618A304 304 0 0 1 810 569M858 958A304 304 0 0 1 451 1055" stroke="#7aa2fb" stroke-width="7" stroke-linecap="round"/><circle cx="603" cy="792" r="239" stroke="#305b76" stroke-width="3"/></g>
+  <circle cx="603" cy="792" r="222" fill="url(#rg)" stroke="#b9fbff" stroke-width="6"/><circle cx="603" cy="792" r="164" fill="#1e3654" stroke="#5d86a5" stroke-width="2"/>${dots}${on?bars:''}</svg>`
+   +`<button class="a" data-act="listen" style="left:524px;top:712px">${I('mic',158,'#c5fff2',1.8)}</button>`
+   +C(on?'Đang nghe...':'Chạm để nói',0,1246,86,800,'','width:1206px;text-align:center')+C('Nói một lệnh để lưu điểm hoặc<br>thay đổi giới hạn tốc độ.',0,1365,35,400,'gray','width:1206px;text-align:center;line-height:1.5')
+   +box('card',55,1509,1097,289,'','border-radius:55px')+C('NHẬN DIỆN GIỌNG NÓI',96,1546,30,700,'gray')+C(heard?`“${esc(heard)}”`:'“…”',96,1609,74,800,'green','max-width:1010px;overflow:hidden')+T(96,1725,I('audio-lines',46,'#779dff'))+C(on?'Đang xử lý lệnh':'Sẵn sàng',165,1729,32,400,'gray')
+   +C('Lệnh gợi ý',55,1827,48,800);
+  [['gauge','Lưu 60','lưu 60'],['camera','Camera','camera'],['house','Dân cư','dân cư'],['circle-off','Hết biển','hết biển']].forEach(([ic,n,cmd],i)=>h+=box('btn',i%2?619:55,i<2?1904:2028,532,108,I(ic,50,'#779dff')+n,'justify-content:flex-start;padding-left:34px;background:#19263a',`data-act="cmd" data-v="${cmd}"`));
+  h+=box('btn red',55,2162,1097,121,I(on?'square':'mic',44)+(on?'Dừng nghe':'Bắt đầu nghe'),'','data-act="listen"');
+  return [h,2576];
+};
+function command(text){
+  const t=text.toLowerCase();heard=text.charAt(0).toUpperCase()+text.slice(1);
+  if(/camera|phạt nguội/.test(t))quickSave('camera',0);
+  else if(/dân cư/.test(t))quickSave('residential',50);
+  else if(/hết biển|xóa giới hạn|hết hạn chế/.test(t))clearLimit();
+  else{const m=[[120,/120|một trăm hai/],[100,/100|một trăm/],[90,/90|chín mươi/],[80,/80|tám mươi/],[60,/60|sáu mươi/],[50,/50|năm mươi/],[40,/40|bốn mươi/]].find(([,r])=>r.test(t));
+    if(m&&/lưu|biển|tốc độ/.test(t))quickSave('speed',m[0]);else toast('Chưa hiểu lệnh: '+text)}
+  render();
+}
+function listen(){
+  if(rec){rec.stop();rec=null;return render()}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return toast('Trình duyệt này không hỗ trợ nhận giọng nói. Hãy bấm các lệnh gợi ý.');
+  rec=new SR();rec.lang='vi-VN';
+  rec.onresult=e=>{const r=e.results[e.results.length-1];if(r.isFinal)command(r[0].transcript)};
+  rec.onerror=e=>{if(e.error==='not-allowed')toast('Chưa được cấp quyền micro.')};
+  rec.onend=()=>{rec=null;render()};rec.start();render();
+}
+
+/* ---------- màn ngang: HUD / CarPlay / Android Auto (2400×1350) ---------- */
+let land=null,mirror=true;
+const head=(t,sub,ok)=>`<div class="ic" data-act="landclose" style="left:69px;top:51px;width:128px;height:128px">${I('gauge',96,'#3ee6c1',2.4)}</div>`+C(t,230,55,60,800)+C(sub,232,134,26,400,'gray')+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${ok}`,2000,93,23,700,S.fix?'green':'gray');
+function landHtml(){
+  const a=alertInfo(),gps=S.fix?'GPS đang chạy':'GPS đang tắt';
+  if(land==='hud'){
+    const p=(d,r)=>[982+r*Math.cos(d*R),622+r*Math.sin(d*R)],arc=(x,y)=>`M${p(x,318)}A318 318 0 ${y-x>180?1:0} 1 ${p(y,318)}`;
+    let ticks='';for(let i=0;i<=26;i++){const d=145+250*i/26;ticks+=`<path d="M${p(d,329)}L${p(d,345)}" stroke="#2e6b58" stroke-width="4"/>`}
+    const col=S.over?'#ff6b76':'#77f7d4',end=145+250*Math.max(.01,Math.min(S.speed/120,1));
+    const inner=`<svg class="a" style="left:0;top:0" width="2400" height="1350">${ticks}<path d="${arc(145,395)}" fill="none" stroke="#153027" stroke-width="8"/><path d="M${p(145,318)}A318 318 0 ${end-145>180?1:0} 1 ${p(end,318)}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"/></svg>`
+     +T(682,440,`<b>${S.speed}</b>`,`width:600px;text-align:center;font-size:350px;line-height:350px;color:${col};letter-spacing:-6px`)+C('KM/H',682,765,54,800,'',`width:600px;text-align:center;color:${col}`)
+     +box('a',1403,455,302,302,S.limit??'--',`border:22px solid ${col};border-radius:50%;text-align:center;line-height:258px;font:700 128px/258px Inter;color:${col};background:#071710`)
+     +(a?T(750,944,I(a.icon,60,'#ffc66b'))+C(a.title.toUpperCase(),832,942,48,800,'gold')+C(`${a.d} ${a.u.toUpperCase()}`,1457,942,50,800,'gold num'):'')
+     +C(status()[0].toUpperCase(),0,1035,30,800,'',`width:2400px;text-align:center;color:${col}`);
+    return box('a',0,0,2400,1350,'','background:#020405')+head('HUD kính lái',`${mirror?'Lật gương':'Xem thẳng'} · Chế độ ban đêm`,gps)+box('a',69,219,2262,914,'','background:#000;border:2px solid #1d4a3d;border-radius:64px')
+     +`<div class="a" style="left:0;top:0;width:2400px;height:1350px;pointer-events:none;${mirror?'transform:scaleX(-1)':''}">${inner}</div>`
+     +box('btn',807,1185,442,104,I('flip-horizontal',40)+(mirror?'Tắt lật gương':'Bật lật gương'),'font-size:26px','data-act="mirror"')
+     +box('a',1275,1211,320,52,mirror?'Đang lật gương':'Đang xem thẳng','border:2px solid #2c6354;background:#12352f;color:#3ee6c1;border-radius:30px;text-align:center;line-height:48px;font-size:23px;font-weight:700')
+     +box('btn',69,1185,300,104,I('x',40)+'Thoát','font-size:26px','data-act="landclose"');
+  }
+  const cp=land==='carplay',[st,sc,si]=status();
+  let h=head(cp?'Cảnh báo tốc độ Pro':'Cảnh báo tốc độ Auto',`${cp?'Apple CarPlay':'Android Auto'} · Giao diện ý tưởng`,gps)+box('card',69,225,1036,862,'','border-width:2px;border-radius:52px')
+   +`<svg class="a" style="left:0;top:0" width="2400" height="1100">${gauge(588,644,320,42,S.speed,'g2')}</svg>`+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${S.fix?'GPS hoạt động':'GPS đang tắt'}`,116,273,23,700,S.fix?'green':'gray')
+   +C('TỐC ĐỘ GPS',288,494,27,700,'gray','width:600px;text-align:center')+T(288,510,`<b>${S.speed}</b>`,'width:600px;text-align:center;font-size:262px;line-height:274px;letter-spacing:-4px')+C('km/h',288,760,54,400,'gray num','width:600px;text-align:center')
+   +`<div class="line" style="left:116px;top:937px;width:942px;background:#2e4a60"></div>`+T(116,978,I(si,54,sc))+C(st,196,980,42,700,'',`color:${sc}`)
+   +box('card soft',1139,225,1192,390,'','border-radius:52px;border-width:2px')+sign(1208,284,272,S.limit,116)+C('GIỚI HẠN ĐANG ÁP DỤNG',1544,315,26,700,'gray')+C(`<b>${S.limit??'--'} km/h</b>`,1544,375,72,800)+C('Biển báo tốc độ',1546,488,32,400,'gray')
+   +box('a',1139,649,1192,438,'','border:2px solid #75563a;border-radius:52px;background:linear-gradient(110deg,#3d2e20,#201f25)')+box('a',1142,694,8,348,'','background:#ffc66b;border-radius:4px')
+   +box('a',1193,761,144,144,`<div style="padding:37px">${I(a?a.icon:'radar',66,'#ffc66b')}</div>`,'border:2px solid #97713f;border-radius:36px;background:#58432a')
+   +C('CẢNH BÁO GẦN NHẤT',1380,712,25,700,'gray')+C(a?a.title:'Chưa có cảnh báo gần',1380,786,53,800)+C(a?(cp?a.sub:'Điểm đã lưu'):'',1382,881,29,400,'gray')
+   +(a?T(1900,884,`<b>${a.d}</b>`,'width:376px;text-align:right;font-size:104px;line-height:110px','gold')+C(a.u,1900,996,31,800,'gold','width:376px;text-align:right'):'');
+  const b=(cls,x,w,ic,n,v)=>box('btn '+cls,x,1125,w,164,I(ic,52)+n,'font-size:40px;border-radius:28px',`data-act="${v?'save':'clear'}" data-v="${v||''}"`);
+  h+=cp?b('mint',69,732,'gauge','Lưu 50','speed:50')+b('amber',835,732,'camera','Camera','camera:0')+b('',1601,730,'circle-off','Hết giới hạn'):b('mint',69,1112,'gauge','Lưu 50 km/h','speed:50')+b('amber',1219,1112,'camera','Lưu Camera','camera:0');
+  return h;
+}
+
+/* ---------- bản đồ (Leaflet, giữ nguyên 1 phiên bản) ---------- */
+const mapEl=document.createElement('div');mapEl.className='map';let map,marks,car,route,pickMark,follow=true;
+function placeMap(slot){
+  mapEl.style.top=slot.dataset.y+'px';mapEl.style.height=slot.dataset.h+'px';slot.replaceWith(mapEl);
+  if(!window.L){mapEl.innerHTML='<p style="padding:500px 60px;font-size:36px;text-align:center">Cần có mạng để tải bản đồ.</p>';return}
+  if(!map){
+    map=L.map(mapEl,{zoomControl:false}).setView([S.lat,S.lng],16);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}).addTo(map);
+    marks=L.layerGroup().addTo(map);
+    car=L.marker([S.lat,S.lng],{icon:L.divIcon({className:'',iconSize:[90,90],html:'<svg id="carsvg" width="90" height="90" viewBox="0 0 24 24"><path d="M12 2 20 21 12 17 4 21Z" fill="#6fd6ee" stroke="#e8fbff" stroke-width="1.2"/></svg>'})}).addTo(map);
+    map.on('click',e=>{if(!adding)return;pick=e.latlng;render()});map.on('dragstart',()=>follow=false);
+  }
+  setTimeout(()=>{map.invalidateSize();if(follow)map.setView([S.lat,S.lng],map.getZoom(),{animate:false});moveMap()},0);
+  marks.clearLayers();
+  for(const p of S.points)L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',iconSize:[86,58],html:`<div class="pin" style="${p.type==='camera'?'border-color:#ffc66b;color:#ffc66b':p.type==='residential'?'border-color:#7da0ff;color:#7da0ff':''}">${p.type==='camera'?'CAM':p.type==='residential'?'KDC':Number(p.value)}</div>`})}).addTo(marks);
+  if(pickMark)pickMark.remove();if(adding&&pick)pickMark=L.circleMarker(pick,{radius:40,color:'#84e6ff',weight:6,fillColor:'#a4f4ff',fillOpacity:.8}).addTo(map);
+  if(route)route.remove();if(navi&&!adding)route=L.polyline(navi.line,{color:'#5b8bff',weight:22}).addTo(map);
+}
+function moveMap(){if(!map)return;car.setLatLng([S.lat,S.lng]);const c=$('carsvg');if(c)c.style.transform=`rotate(${S.heading||0}deg)`;if(follow&&mapEl.isConnected&&!adding)map.panTo([S.lat,S.lng])}
+
+/* ---------- tìm địa điểm + dẫn đường (Nominatim + OSRM, miễn phí) ---------- */
+function maneuver(s){
+  const m=s.maneuver.modifier||'',t=s.maneuver.type;
+  return t==='arrive'?['Đến nơi','map-pin']:/uturn/.test(m)?['Quay đầu','undo-2']:/roundabout|rotary/.test(t)?['Vào vòng xuyến','refresh-cw']:/right/.test(m)?['Rẽ phải','corner-up-right']:/left/.test(m)?['Rẽ trái','corner-up-left']:['Đi thẳng','arrow-up'];
+}
+async function geocode(q){
+  try{
+    const r=await(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=vi&countrycodes=vn&q='+encodeURIComponent(q),{signal:AbortSignal.timeout(6000)})).json();
+    return r[0]&&{to:{lat:+r[0].lat,lng:+r[0].lon},name:r[0].display_name.split(',')[0]};
+  }catch(e){
+    const near=S.fix?`&location=${S.lng},${S.lat}`:'';
+    const c=(await(await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=VNM${near}&singleLine=${encodeURIComponent(q)}`)).json()).candidates[0];
+    return c&&{to:{lat:c.location.y,lng:c.location.x},name:c.address.split(',')[0]};
+  }
+}
+async function route2(to,name){
+    const r=(await(await fetch(`https://router.project-osrm.org/route/v1/driving/${S.lng},${S.lat};${to.lng},${to.lat}?overview=full&geometries=geojson&steps=true`)).json()).routes[0];
+    navi={name,to,at:Date.now(),off:0,km:r.distance/1000,min:Math.round(r.duration/60),i:0,line:r.geometry.coordinates.map(([x,y])=>[y,x]),
+      steps:r.legs[0].steps.slice(1).map(s=>{const [turn,icon]=maneuver(s);return{turn,icon,road:s.name?'vào '+s.name:'',lat:s.maneuver.location[1],lng:s.maneuver.location[0],dist:0}})};
+    updateNav();follow=true;window.FB&&FB.route(true);render();
+}
+async function search(q){
+  if(!q.trim())return;toast('Đang tìm...');
+  try{
+    const found=await geocode(q);
+    if(!found)return toast('Không tìm thấy địa điểm này.');
+    const {to,name}=found;
+    if(adding){follow=false;pick=to;map&&map.setView([to.lat,to.lng],17);return render()}
+    if(!S.fix)return toast('Bật GPS trước để biết vị trí xuất phát.');
+    await route2(to,name);speak(`Bắt đầu dẫn đường đến ${name}`);
+  }catch(e){window.FB&&FB.route(false);toast('Không tìm được đường. Kiểm tra mạng rồi thử lại.')}
+}
+/* đi lệch tuyến thì tự tìm đường lại */
+async function checkRoute(){
+  const n=navi;if(!n.to||!S.fix||S.sim)return;
+  let d=Infinity;for(let i=1;i<n.line.length;i++)d=Math.min(d,segment(S,n.line[i-1],n.line[i]).d);
+  n.off=d>60?n.off+1:0;
+  if(n.off>=5&&Date.now()-n.at>15000){n.at=Date.now();n.off=0;speak('Đang tìm đường lại');await route2(n.to,n.name)}
+}
+function updateNav(){
+  if(!navi)return;const s=navi.steps[navi.i];if(!s)return;s.dist=dist(S,s);
+  checkRoute();
+  if(s.dist<200&&!s.said){s.said=true;speak(`${s.turn} ${s.road}`)}
+  if(s.dist<30&&navi.i<navi.steps.length-1){navi.i++;updateNav()}
+}
+
+/* ---------- điều hướng ---------- */
+let tab='drive',overlay=null;
+const TABS=[['drive','gauge','Lái xe'],['map','map','Bản đồ'],['points','map-pin','Điểm lưu'],['trips','history','Hành trình'],['settings','sliders-horizontal','Cài đặt']];
+let zoom=1,lastHtml='';
+function fit(){
+  const w=Math.min(innerWidth,500);zoom=w/1206;const st=$('stage');st.style.zoom=zoom;st.style.height=innerHeight/zoom+'px';
+  const k=Math.min(innerWidth/2400,innerHeight/1350),l=$('land');l.style.transform=`translate(${(innerWidth-2400*k)/2}px,${(innerHeight-1350*k)/2}px) scale(${k})`;
+}
+function render(){
+  if(document.activeElement&&document.activeElement.id==='q')return;
+  const l=$('land');l.style.display=land?'block':'none';
+  if(land){l.innerHTML=landHtml();icons();return}
+  const [html,h]=V[overlay||tab](),page=$('page'),full=(DEMO?C('<b>9:41</b>',72,38,42,700):'')+html;
+  /* không vẽ lại khi nội dung không đổi: mượt hơn, đỡ tốn pin */
+  $('stage').classList.toggle('over',!!S.over&&tab==='drive'&&!overlay);
+  if(full===lastHtml&&page.firstChild)return;
+  lastHtml=full;page.innerHTML=full;page.style.height=h+'px';
+  page.style.marginTop=DEMO?'0':'calc(-80px + env(safe-area-inset-top,0px) / '+zoom+')';
+  $('tabs').innerHTML=TABS.map(([k,ic,n])=>`<button data-act="tab" data-v="${k}" class="${k===tab?'on':''}" style="left:${{drive:16,map:238.5,points:461,trips:683.5,settings:906}[k]}px">${I(ic,66)}${n}</button>`).join('');
+  const slot=page.querySelector('#mapslot');if(slot)placeMap(slot);
+  icons();
+}
+let pressing=0;addEventListener('pointerdown',()=>pressing=Date.now());addEventListener('pointerup',()=>pressing=0);addEventListener('pointercancel',()=>pressing=0);
+window.onDrive=()=>{updateNav();moveMap();if(Date.now()-pressing>800&&!(tab==='settings'&&!overlay&&!land&&document.activeElement?.id==='rate'))render()};
+function go(o){overlay=o;land=null;$('scroll').scrollTop=0;render()}
+const ACT={
+  tab:v=>{tab=v;adding=false;follow=true;go(null)},
+  sound:()=>{S.set.sound=!S.set.sound;persist();if(S.set.sound)speak('Đã bật âm thanh');else window.speechSynthesis?.cancel();render()},
+  gps:()=>S.running?stop():startGps(), sim:()=>{tab='drive';startSim();go(null)},
+  save:v=>{const [t,n]=v.split(':');quickSave(t,+n)}, clear:clearLimit,
+  voice:()=>{heard='';go('voice');if(!DEMO)listen()}, voiceclose:()=>{rec&&rec.abort();rec=null;go(null)}, listen, cmd:command,
+  hud:()=>{land='hud';render()},carplay:()=>{land='carplay';render()},androidauto:()=>{land='androidauto';render()},
+  landclose:()=>{land=null;render()},mirror:()=>{mirror=!mirror;render()},
+  add:()=>{adding=true;pick=S.fix?{lat:S.lat,lng:S.lng}:null;go(null)}, addclose:()=>{adding=false;pick=null;go(null)},
+  ptype:v=>{pType=v;render()},pval:v=>{pVal=+v;render()},
+  addsave:()=>{if(!pick)return toast('Chạm vào bản đồ để chọn vị trí trước.');const p=addPoint(pType,pType==='speed'?pVal:pType==='camera'?0:50,pick.lat,pick.lng,null);adding=false;pick=null;toast('Đã lưu: '+label(p));render()},
+  osm:()=>loadRoads(true), qclear:()=>{$('q').value='';$('q').focus()},
+  plus:()=>map?.zoomIn(),minus:()=>map?.zoomOut(),'locate-fixed':()=>{follow=true;map?.setView([S.lat,S.lng],17)},
+  navend:()=>{navi=null;render()},
+  filter:v=>{filter=v;render()}, import:()=>$('file').click(), export:exportJson,
+  wipe:()=>{if(S.points.length&&confirm('Xóa toàn bộ điểm đã lưu? Nên bấm "Xuất JSON" trước.')){S.points=[];S.limit=null;S.near=null;persist();render()}},
+  point:v=>{const p=S.points.find(x=>x.id===v);if(p&&confirm(`${label(p)}\n${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}\n\nXóa điểm này?`)){S.points=S.points.filter(x=>x!==p);if(S.near===p)S.near=null;persist();render()}},
+  toggle:v=>{S.set[v]=!S.set[v];persist();render()}, tol:()=>{S.set.tol={0:3,3:5,5:10,10:0}[S.set.tol]??0;persist();render()},
+  test:()=>{S.set.sound=true;speak('Chú ý phía trước 300 mét có camera phạt nguội, giới hạn tốc độ 50 ki lô mét trên giờ');render()}
+};
+document.addEventListener('click',e=>{if(e.target.closest('.map'))return;const b=e.target.closest('#stage [data-act],#land [data-act]');if(b&&ACT[b.dataset.act]&&(!window.Auth||Auth.allow(b.dataset.act)))ACT[b.dataset.act](b.dataset.v)});
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const q=e.target.value;e.target.blur();search(q)}});
+document.addEventListener('input',e=>{if(e.target.id==='rate'){S.set.rate=+e.target.value;e.target.style.setProperty('--p',S.set.rate*100+'%');$('rv').textContent=vn(S.set.rate,2);persist()}});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(importText);e.target.value=''});
+addEventListener('resize',()=>{fit();render()});
+
+/* ?demo=<màn> : dữ liệu mẫu giống ảnh thiết kế để đối chiếu, không ghi vào máy */
+function demo(){
+  const P=(type,value,lat,lng,heading,source)=>({id:'d'+lat,type,value,lat,lng,heading,source});
+  S.points=[P('speed',60,12.6812,108.04531,64,'manual'),P('camera',0,12.68215,108.04617,64,'manual'),P('residential',50,12.68304,108.04822,90,'osm'),P('speed',80,12.68521,108.05218,90,'osm'),P('speed',50,12.68912,108.058,180,'import'),P('camera',0,12.69014,108.0601,180,'manual')];
+  Object.assign(S,{speed:48,limit:60,lat:12.6812,lng:108.04531,fix:true,running:true,heading:64,acc:4,alt:536,near:S.points[1],nearDist:320,trip:{start:Date.now(),km:8.4,max:58,over:0}});
+  S.trips=[[26,8,15,42,32.8,58,0],[25,15,42,29,18.6,61,1],[25,7,30,58,46.2,72,0],[24,16,20,38,27.5,59,0],[23,9,10,27,21.1,70,0]].map(([d,h,m,len,km,max,over])=>{const start=+new Date(2026,11,d,h,m);return{start,end:start+len*60000,km,max,over}});
+  if(['map','add'].includes(DEMO)){tab='map';if(DEMO==='add'){adding=true;pick={lat:S.lat,lng:S.lng}}else navi={name:'Nhà văn hóa trung tâm',km:8.4,min:16,i:0,line:[[12.6812,108.04531],[12.6822,108.0462],[12.6835,108.0468]],steps:[{turn:'Rẽ phải',icon:'corner-up-right',road:'vào đường Đại Lộ',dist:800}]}}
+  else if(DEMO==='voice'){overlay='voice';heard='Lưu 60'}
+  else if(['hud','carplay','androidauto'].includes(DEMO))land=DEMO;
+  else if(V[DEMO])tab=DEMO;
+}
+if(DEMO)demo();
+if('serviceWorker' in navigator&&!DEMO)navigator.serviceWorker.register('sw.js').catch(()=>{});
+fit();render();

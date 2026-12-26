@@ -46,7 +46,7 @@ const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:8
 function onFix(f){
   const now=Date.now();
   S.lat=f.lat;S.lng=f.lng;S.acc=f.acc;S.alt=f.alt;S.fix=true;if(f.heading!=null&&!isNaN(f.heading))S.heading=f.heading;
-  win.push(f.speed||0);if(win.length>3)win.shift();S.speed=Math.round(win.reduce((a,b)=>a+b,0)/win.length);
+  if(f.raw)win=[];win.push(f.speed||0);if(win.length>3)win.shift(); /* GPS có sẵn tốc độ thì hiện ngay, chỉ làm mượt khi phải tự tính */S.speed=Math.round(win.reduce((a,b)=>a+b,0)/win.length);
   S.near=null;S.nearDist=Infinity;
   for(const p of S.points){
     if(window.FB&&FB.muted(p.id))continue;
@@ -82,7 +82,7 @@ let lastRaw=null,lastAt=0;
 function fromGps(c,t){
   const f={lat:c.latitude,lng:c.longitude,speed:0,heading:c.heading,acc:c.accuracy,alt:c.altitude};
   const d=lastRaw?dist(lastRaw,f):0,dt=lastRaw?(t-lastRaw.t)/1000:0;
-  if(c.speed!=null&&c.speed>=0)f.speed=c.speed*3.6;
+  if(c.speed!=null&&c.speed>=0){f.speed=c.speed*3.6;f.raw=true}
   else if(dt>0&&dt<10&&d>Math.max(3,c.accuracy/3))f.speed=d/dt*3.6;
   if((f.heading==null||isNaN(f.heading))&&d>8)f.heading=bearing(lastRaw,f);
   lastRaw={lat:f.lat,lng:f.lng,t};lastAt=Date.now();return f;

@@ -298,15 +298,45 @@ async function route2(to,name){
       steps:r.legs[0].steps.slice(1).map(s=>{const [turn,icon]=maneuver(s);return{turn,icon,road:s.name?'vào '+s.name:'',lat:s.maneuver.location[1],lng:s.maneuver.location[0],dist:0}})};
     updateNav();follow=true;window.FB&&FB.route(true);render();window.PRO&&PRO.corridor(navi.line);
 }
+/* gợi ý địa chỉ ngay khi đang gõ (ArcGIS, không cần khoá) */
+const ARC='https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/';
+let sugs=[],sugSeq=0,sugTimer;
+function hideSug(){clearTimeout(sugTimer);sugSeq++;sugs=[];$('sug')?.remove()}
+function suggest(text){
+  clearTimeout(sugTimer);
+  if(text.trim().length<2)return hideSug();
+  sugTimer=setTimeout(async()=>{
+    const seq=++sugSeq,near=S.fix?`&location=${S.lng},${S.lat}`:'';
+    try{
+      const r=await(await fetch(`${ARC}suggest?f=json&countryCode=VNM&maxSuggestions=6${near}&text=${encodeURIComponent(text)}`,{signal:AbortSignal.timeout(6000)})).json();
+      if(seq!==sugSeq)return;
+      sugs=r.suggestions||[];
+      let box_=$('sug');
+      if(!box_){box_=document.createElement('div');box_.id='sug';$('stage').append(box_)}
+      box_.innerHTML=sugs.length?sugs.map((s,i)=>{const [name,...rest]=s.text.split(', ');return`<button data-act="sug" data-v="${i}">${I('map-pin',48,'#5f6368')}<span><b>${esc(name)}</b><small>${esc(rest.filter(x=>x!=='VNM'&&!/^\d+$/.test(x)).join(', '))}</small></span></button>`}).join(''):'<p>Không thấy địa chỉ phù hợp</p>';
+    }catch(e){}
+  },300);
+}
+async function pickSug(i){
+  const s=sugs[i];if(!s)return;
+  const name=s.text.split(',')[0];hideSug();document.activeElement?.blur();toast('Đang tìm...');
+  try{
+    const c=(await(await fetch(`${ARC}findAddressCandidates?f=json&maxLocations=1&magicKey=${encodeURIComponent(s.magicKey)}&singleLine=${encodeURIComponent(s.text)}`)).json()).candidates[0];
+    if(!c)return toast('Không tìm thấy địa điểm này.');
+    await goTo({lat:c.location.y,lng:c.location.x},name);
+  }catch(e){window.FB&&FB.route(false);toast('Không tìm được đường. Kiểm tra mạng rồi thử lại.')}
+}
+async function goTo(to,name){
+  if(adding){follow=false;pick=to;map&&map.setView([to.lat,to.lng],17);return render()}
+  if(!S.fix)return toast('Bật GPS trước để biết vị trí xuất phát.');
+  await route2(to,name);speak(`Bắt đầu dẫn đường đến ${name}`);
+}
 async function search(q){
   if(!q.trim())return;toast('Đang tìm...');
   try{
     const found=await geocode(q);
     if(!found)return toast('Không tìm thấy địa điểm này.');
-    const {to,name}=found;
-    if(adding){follow=false;pick=to;map&&map.setView([to.lat,to.lng],17);return render()}
-    if(!S.fix)return toast('Bật GPS trước để biết vị trí xuất phát.');
-    await route2(to,name);speak(`Bắt đầu dẫn đường đến ${name}`);
+    await goTo(found.to,found.name);
   }catch(e){window.FB&&FB.route(false);toast('Không tìm được đường. Kiểm tra mạng rồi thử lại.')}
 }
 /* đi lệch tuyến thì tự tìm đường lại */
@@ -361,7 +391,7 @@ const ACT={
   add:()=>{adding=true;pick=S.fix?{lat:S.lat,lng:S.lng}:null;go(null)}, addclose:()=>{adding=false;pick=null;go(null)},
   ptype:v=>{pType=v;render()},pval:v=>{pVal=+v;render()},
   addsave:()=>{if(!pick)return toast('Chạm vào bản đồ để chọn vị trí trước.');const p=addPoint(pType,pType==='speed'?pVal:pType==='camera'?0:50,pick.lat,pick.lng,null);adding=false;pick=null;toast('Đã lưu: '+label(p));render()},
-  osm:()=>loadRoads(true), qclear:()=>{$('q').value='';$('q').focus()}, gsearch:()=>$('q')?.focus(),
+  osm:()=>loadRoads(true), qclear:()=>{hideSug();$('q').value='';$('q').focus()}, sug:v=>pickSug(+v), gsearch:()=>$('q')?.focus(),
   layers:()=>{satellite=!satellite;tiles?.setUrl(tileUrl(satellite?'World_Imagery':'World_Street_Map'))},
   plus:()=>map?.zoomIn(),minus:()=>map?.zoomOut(),'locate-fixed':()=>{follow=true;map?.setView([S.lat,S.lng],17)},
   navend:()=>{navi=null;render()},
@@ -378,10 +408,11 @@ const ACT={
   toggle:v=>{S.set[v]=!S.set[v];persist();render()}, tol:()=>{S.set.tol={0:3,3:5,5:10,10:0}[S.set.tol]??0;persist();render()},
   test:()=>{S.set.sound=true;speak('Chú ý phía trước 300 mét có camera phạt nguội, giới hạn tốc độ 50 ki lô mét trên giờ');render()}
 };
-document.addEventListener('click',e=>{if(e.target.closest('.map'))return;const b=e.target.closest('#stage [data-act],#land [data-act]');if(b&&ACT[b.dataset.act]&&(!window.Auth||Auth.allow(b.dataset.act)))ACT[b.dataset.act](b.dataset.v)});
-document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const q=e.target.value;e.target.blur();search(q)}});
+document.addEventListener('click',e=>{if(!e.target.closest('#sug,#q'))hideSug();if(e.target.closest('.map'))return;const b=e.target.closest('#stage [data-act],#land [data-act]');if(b&&ACT[b.dataset.act]&&(!window.Auth||Auth.allow(b.dataset.act)))ACT[b.dataset.act](b.dataset.v)});
+document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const q=e.target.value;e.target.blur();if(sugs.length)return pickSug(0);hideSug();search(q)}});
 document.addEventListener('keydown',e=>{if(e.target.id==='dname'&&e.key==='Enter')e.target.blur()});
 document.addEventListener('focusout',e=>{if(e.target.id==='dname')setTimeout(render)});
+document.addEventListener('input',e=>{if(e.target.id==='q')suggest(e.target.value)});
 document.addEventListener('input',e=>{if(e.target.id==='dname'){S.set.name=e.target.value.replace(/[<>&"']/g,'').slice(0,20);persist()}
   if(e.target.id==='rate'){S.set.rate=+e.target.value;e.target.style.setProperty('--p',S.set.rate*100+'%');$('rv').textContent=vn(S.set.rate,2);persist()}});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(importText);e.target.value=''});

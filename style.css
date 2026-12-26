@@ -48,3 +48,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;heigh
 #stage.over .btn.mint,#stage.over .btn.red{background:#fff;color:#2a0a0e}
 #stage.over #tabs button.on{background:#6d222a;color:#fff}
 #stage.over #tabs button.on:before{background:#fff}
+/* tab Bản đồ nền sáng */
+.g{background:#fff;color:#202124;box-shadow:0 6px 24px #0000003d;font-size:40px;z-index:2;white-space:nowrap}
+.a.gink,.a.ggray,.a.gwhite{z-index:3}.gink{color:#202124}.a.ggray{color:#5f6368}.gwhite{color:#fff}
+.gchips{display:flex;gap:22px;overflow-x:auto;padding:0 36px 20px;z-index:2;scrollbar-width:none}
+.gchips button{flex:none;display:flex;align-items:center;gap:16px;height:100px;padding:0 36px;border-radius:50px;font-size:36px;font-weight:700}
+.map.g{left:0;width:1206px;border:0;border-radius:0;background:#e8eaed}
+.map.g .leaflet-tile-pane{filter:none}
+.map.g .leaflet-bottom{bottom:600px}
+.map.g .leaflet-control-attribution{background:#ffffffb0;color:#5f6368}
+#stage.gmap #tabs{background:#fff;box-shadow:0 6px 30px #00000040}
+#stage.gmap #tabs button{color:#5f6368}
+#stage.gmap #tabs button.on{background:#e8f0fe;border-color:transparent;color:#1a73e8}
+#stage.gmap #tabs button.on:before{background:#1a73e8}
+#stage.gmap #tabs{z-index:5}

@@ -94,7 +94,7 @@
     if(gkey){try{const a=await gemini(q);if(a)return a}catch(e){}}
     const a=await local_(q);
     if(!gkey&&a.startsWith('Câu này em chưa'))return'Câu này em chưa trả lời được vì chưa có khoá Gemini. Dừng xe, bấm Lấy khoá Gemini rồi bấm Dán khoá, làm một lần thôi nghen.';
-    return a.startsWith('Câu này em chưa')&&gstate?(gstate==='limit'?'Hôm nay Gemini miễn phí hết lượt rồi, mai hỏi lại em nghen.':'Khoá Gemini không dùng được, mình kiểm tra lại khoá nghen.'):a;
+    return a.startsWith('Câu này em chưa')&&gstate?(gstate==='limit'?'Google chưa cho khoá này dùng miễn phí, hoặc đã hết lượt hôm nay. Lát hỏi lại em nghen.':'Khoá Gemini không dùng được, mình kiểm tra lại khoá nghen.'):a;
   };
   /* mở app Claude hoặc Gemini để dùng gói đang trả: chỉ khi xe đứng yên vì phải nhìn màn hình */
   function openApp(q,t){

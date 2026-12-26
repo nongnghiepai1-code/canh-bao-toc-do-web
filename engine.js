@@ -50,6 +50,18 @@ function quickSave(type,value){
 function clearLimit(){S.limit=null;S.over=false;S.hold=null;S.fromRoad=false;S.est=false;speak('Đã hết hạn chế tốc độ');toast('Đã xóa giới hạn tốc độ');render()}
 
 let spoken={},urgentCam={},lastOver=0,lastSlope=0,lastCurve=0,lastRest=0,altRef=null,headRef=null,win=[],prev=null;
+/* nhắc vượt tốc theo mức độ: lố chút thì nói khẽ và thưa, lố nhiều thì gắt và dày; đang giảm ga thì im */
+let overAt=0,overSpeed=0,overLevel=0;
+function nagOver(now,was){
+  if(!S.over){overLevel=0;return}
+  const extra=S.speed-S.limit,level=extra>=20?3:extra>=10?2:1;
+  const worse=level>overLevel,slowing=S.speed<=overSpeed-3,wait=[0,30000,12000,7000][level];
+  if(!worse&&was&&(slowing||now-overAt<wait))return;
+  if(!was&&now-overAt<6000)return; /* nhấp nhổm quanh vạch thì không nhắc liên tục */
+  overAt=now;overSpeed=S.speed;overLevel=level;
+  const limit=`${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit}`;
+  speak(level===1?`Hơi quá tốc độ. ${limit}`:`Cảnh báo vượt tốc độ. ${limit} ki lô mét trên giờ`,level>1);
+}
 const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:800;
 function onFix(f){
   const now=Date.now();
@@ -78,7 +90,7 @@ function onFix(f){
   followRoad();
   spotAlert();
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
-  if(S.over&&now-lastOver>8000){lastOver=now;speak(`Cảnh báo vượt tốc độ. ${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit} ki lô mét trên giờ`,true)}
+  nagOver(now,was);
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
   if(S.set.slope&&S.alt!=null){if(!altRef)altRef={lat:S.lat,lng:S.lng,alt:S.alt};else{const h=dist(altRef,S);if(h>=120){if((altRef.alt-S.alt)/h>=.08&&S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}altRef={lat:S.lat,lng:S.lng,alt:S.alt}}}}
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}

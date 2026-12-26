@@ -147,18 +147,49 @@
   if(native)C.nativeCallback('SpeedActivity','addListener',{eventName:'sign'},e=>{if(e)seen(+e.value)});
   setInterval(camera,3000);document.addEventListener('visibilitychange',camera);
 
+  /* ================= kiểm tra trước chuyến đi, và đo xem chuyến vừa rồi app biết đúng bao nhiêu ================= */
+  const Q='thang_quality_v1';
+  let quality=load(Q,[]),lastTick=0;
+  function measure(){
+    const now=Date.now(),dt=Math.min(5,(now-lastTick)/1000);lastTick=now;
+    if(!S.trip||S.sim||S.speed<15)return;
+    let q=quality[0];
+    if(!q||q.trip!==S.trip.start){q={trip:S.trip.start,map:0,est:0,none:0};quality=[q,...quality].slice(0,20)}
+    q[S.limit==null?'none':S.est?'est':'map']+=dt;
+    if(now-(q.saved||0)>20000){q.saved=now;save(Q,quality)}
+  }
+  const share_=q=>{const t=q.map+q.est+q.none||1;return[q.map,q.est,q.none].map(v=>Math.round(v*100/t))};
+  let expires=null;
+  const left=()=>expires?Math.floor((expires-Date.now())/864e5):null;
+  if(native)call('expiry').then(r=>{
+    expires=r?.at||null;
+    if(left()!=null&&left()<=2)setTimeout(()=>{toast(`App còn dùng được ${Math.max(0,left())} ngày. Để điện thoại gần máy Mac ở nhà để cài lại.`);speak('App sắp hết hạn, mình để điện thoại gần máy Mac ở nhà để cài lại nghen')},6000);
+  }).catch(()=>{});
+  function check(){
+    const row=(good,name,text)=>`<div style="background:#141d30;border-radius:18px;padding:13px;margin-bottom:9px"><b style="color:${good?'#3ee6c1':'#ffc66b'}">${good?'✓':'!'} ${name}</b><div style="color:#c3ccdd;margin-top:3px">${text}</div></div>`;
+    const q=quality.find(q=>q.map+q.est+q.none>60),p=q&&share_(q),data=matchRoad&&(allWays(S).length>0),d=left();
+    sheet('Kiểm tra trước chuyến đi',
+      row(S.fix,'GPS',S.fix?`Đã bắt sóng, sai số khoảng ${Math.round(S.acc||0)} m`:S.running?'Đang dò sóng, ra chỗ thoáng':'Chưa bật GPS')
+      +row(S.set.sound,'Âm thanh',S.set.sound?'Đang bật. Bấm nút thử bên dưới.':'Đang tắt, sẽ không nghe cảnh báo')
+      +row(S.fix&&data,'Dữ liệu đường quanh đây',!S.fix?'Cần GPS mới biết':data?'Có giới hạn đã ghi quanh đây':'Chưa có, app sẽ ước tính theo luật')
+      +(native?row(d==null||d>2,'Hạn dùng',d==null?'Không đọc được':`Còn ${Math.max(0,d)} ngày, tới ${new Date(expires).toLocaleDateString('vi-VN')}`):'')
+      +row(p&&p[0]>=50,'Độ chính xác chuyến gần nhất',p?`${p[0]}% thời gian có biển thật hoặc Sếp đã xác nhận, ${p[1]}% ước tính, ${p[2]}% chưa biết`:'Chạy vài phút là có số đo')
+      +btn('Thử loa xe','sound','',full),
+      a=>{if(a==='sound'){const on=S.set.sound;S.set.sound=true;speak('Thử loa. Nghe rõ tiếng em trên loa xe là được rồi nghen');S.set.sound=on}});
+  }
+
   /* ================= bảng chọn ================= */
   function menu(){
     const n=todo.filter(t=>!fixes[t.k]).length;
     sheet('Học đường và chia sẻ',
-      btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
+      btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
       +btn(`Tự mở màn tối giản ban đêm: ${S.set.night!==false?'BẬT':'TẮT'}`,'night','',full)
       +btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)
       +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
       (a,v,box)=>{
-        if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
         else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}
         else if(a==='night'){S.set.night=S.set.night===false;persist();menu()}
@@ -169,7 +200,7 @@
   const base=window.onDrive;
   window.onDrive=()=>{
     base&&base();
-    record();watchSigns();
+    record();watchSigns();measure();
     if(S.speed>=20&&(S.est||S.limit==null))remember();
     if(S.trip&&S.trip.start!==tripAt){tripAt=S.trip.start;dismissed=false}
     const h=new Date().getHours();

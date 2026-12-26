@@ -7,7 +7,7 @@ const save=(k,v)=>{if(DEMO)return;try{localStorage.setItem(k,JSON.stringify(v))}
 const S={
   points:load(KEY,[]).filter(p=>!p.demo).map(p=>({...p,source:p.source||'manual'})), trips:load(TKEY,[]),
   set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5,name:'Thắng',pronoun:'anh',autoGps:true,theme:'auto'},load(SKEY,{})),
-  running:false,speed:0,limit:null,lat:11.94187,lng:108.44666,fix:false,heading:null,acc:null,alt:null,
+  running:false,speed:0,limit:null,est:false,lat:11.94187,lng:108.44666,fix:false,heading:null,acc:null,alt:null,
   near:null,nearDist:Infinity,over:false,trip:null,watch:null,sim:null
 };
 const persist=()=>{save(KEY,S.points.filter(p=>!p.demo));save(SKEY,S.set)};
@@ -32,14 +32,14 @@ function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urge
 
 function addPoint(type,value,lat,lng,heading){
   const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};
-  S.points.unshift(p);if(type!=='camera'){S.limit=value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false}persist();return p;
+  S.points.unshift(p);if(type!=='camera'){S.limit=value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}persist();return p;
 }
 function quickSave(type,value){
   if(!S.fix){toast('Chưa có tín hiệu GPS nên chưa lưu được. Bấm "Bật GPS" trước.');return false}
   const p=addPoint(type,value,S.lat,S.lng,S.speed>=10?S.heading:null);
   speak('Đã lưu '+label(p));toast('Đã lưu: '+label(p));render();return true;
 }
-function clearLimit(){S.limit=null;S.over=false;S.hold=null;S.fromRoad=false;speak('Đã hết hạn chế tốc độ');toast('Đã xóa giới hạn tốc độ');render()}
+function clearLimit(){S.limit=null;S.over=false;S.hold=null;S.fromRoad=false;S.est=false;speak('Đã hết hạn chế tốc độ');toast('Đã xóa giới hạn tốc độ');render()}
 
 let spoken={},urgentCam={},lastOver=0,lastSlope=0,lastCurve=0,lastRest=0,altRef=null,headRef=null,win=[],prev=null;
 const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:800;
@@ -58,13 +58,13 @@ function onFix(f){
     if(p.type==='camera'&&d<=120&&S.speed>=25&&now-(urgentCam[p.id]||0)>20000){urgentCam[p.id]=now;speak('Chú ý camera ngay phía trước',true)}
     else if(d<=radius()&&now-(spoken[p.id]||0)>25000){
       spoken[p.id]=now;window.FB&&FB.alert(p);
-      if(p.type!=='camera'){S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false}
+      if(p.type!=='camera'){S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}
       speak(p.type==='camera'?`Chú ý phía trước ${Math.max(50,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
     }
   }
   followRoad();
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
-  if(S.over&&now-lastOver>6500){lastOver=now;speak(`Cảnh báo vượt tốc độ. Giới hạn ${S.limit} ki lô mét trên giờ`,true)}
+  if(S.over&&now-lastOver>6500){lastOver=now;speak(`Cảnh báo vượt tốc độ. ${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit} ki lô mét trên giờ`,true)}
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
   if(S.set.slope&&S.alt!=null){if(!altRef)altRef={lat:S.lat,lng:S.lng,alt:S.alt};else{const h=dist(altRef,S);if(h>=120){if((altRef.alt-S.alt)/h>=.08&&S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}altRef={lat:S.lat,lng:S.lng,alt:S.alt}}}}
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
@@ -114,6 +114,7 @@ function stop(){
   if(S.trip&&!simulated&&S.trip.km>.05){S.trips=S.trips.filter(x=>x.start!==S.trip.start);S.trips.unshift({...S.trip,end:Date.now()});S.trips=S.trips.slice(0,30);save(TKEY,S.trips)}
   S.points=S.points.filter(p=>!p.demo);
   if(simulated){S.fix=false;S.near=null;S.limit=null}
+  if(S.est){S.limit=null;S.est=false}
   S.hold=null;
   window.PRO&&PRO.end(simulated?null:S.trip);
   S.trip=null;S.running=false;S.speed=0;S.over=false;wake&&wake.release().catch(()=>{});persist();render();

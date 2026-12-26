@@ -30,6 +30,8 @@ function alertInfo(){
 
 /* ---------- các màn hình ---------- */
 const V={};
+/* biển viền đứt nét = giới hạn ước tính theo luật, chưa phải biển thật */
+const estSign=h=>S.est?h.replace('class="sign num','class="sign est num'):h;
 V.drive=()=>{
   const a=alertInfo(),over=S.over,dim=over?'#e3a4a8':'#8d9ab3',accent=over?'#ff4d55':'#3ee6c1';
   const cx=603,cy=760,r=450,p=d=>[cx+r*Math.cos(d*R),cy+r*Math.sin(d*R)];
@@ -41,9 +43,9 @@ V.drive=()=>{
    +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
    +T(203,520,`<b class="num">${S.speed}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
-   +sign(453,1045,300,S.limit,130);
+   +estSign(sign(453,1045,300,S.limit,130));
   const card=(bg,html)=>box('a',52,1390,1102,300,html,`background:${bg};border-radius:72px`);
-  if(over)h+=card('#ff4d55','')+C(driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',52,1442,driver()?76:104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
+  if(over)h+=card('#ff4d55','')+C(driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',52,1442,driver()?76:104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h${S.est?' (ước tính)':''}`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
   else if(a){
     const near=Math.max(.04,Math.min(1-S.nearDist/radius(),1));
     h+=card('#141d30','')+`<div class="a" style="left:104px;top:1442px;width:136px;height:136px;border-radius:50%;background:#ffc66b;padding:33px">${I(a.icon,70,'#0a0f1c',2.4)}</div>`
@@ -51,7 +53,7 @@ V.drive=()=>{
      +T(760,1470,`<b style="font-size:72px">${a.d}</b> <b style="font-size:36px">${a.u}</b>`,'width:342px;text-align:right','gold')
      +box('a',104,1620,998,26,`<div style="width:${near*100}%;height:100%;border-radius:13px;background:#ffc66b"></div>`,'border-radius:13px;background:#25314a');
   }else h+=card('#141d30','')+C(S.limit==null?'Chưa có giới hạn tốc độ':'Đúng tốc độ',52,1468,58,800,'',`width:1102px;text-align:center;color:${S.limit==null?'#f4f7fc':accent}`)
-     +C('Chưa có cảnh báo gần · lưu biển hoặc tải dữ liệu OSM',52,1570,34,400,'gray','width:1102px;text-align:center');
+     +C(S.est?`Tối đa ${S.limit} km/h theo luật (ước tính) · thấy biển thì bấm Lưu nhanh`:'Chưa có cảnh báo gần · lưu biển hoặc tải dữ liệu OSM',52,1570,34,400,'gray','width:1102px;text-align:center');
   h+=box('btn',52,1735,532,160,I('mic',52)+'Giọng nói','','data-act="voice"')
    +box(S.running?'btn red':'btn mint',622,1735,532,160,I(S.running?'square':'play',52)+(S.running?'Dừng GPS':'Bật GPS'),'','data-act="gps"')
    +C('Lưu nhanh',55,1945,48,800)+C('Theo hướng xe',752,1957,32,400,'gray','width:399px;text-align:right');
@@ -93,11 +95,11 @@ V.map=()=>{
   h+=gbox(1032,st?380:420,138,138,gmid('layers','',60),'border-radius:50%;'+grey,'layers')+locate(top-170);
   h+=gbox(0,top,1206,520,'',`border-radius:60px 60px 0 0;${over?'background:#d93025':''}`);
   h+=T(30,top+30,`<b class="num" style="display:block;font-size:170px;line-height:190px;color:${ink}">${S.speed}</b><span style="display:block;font-size:32px;line-height:40px;color:${soft}">km/h</span>`,'width:350px;text-align:center;z-index:3')
-    +sign(390,top+45,220,S.limit,96).replace('class="sign num" style="','class="sign num" style="z-index:3;');
+    +estSign(sign(390,top+45,220,S.limit,96).replace('class="sign num" style="','class="sign num" style="z-index:3;'));
   const msg=over?[driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',`Vượt ${S.speed-S.limit} km/h`+(a&&S.near.type==='camera'?` · Camera ${a.d} ${a.u}`:'')]
     :a?[a.title,`Còn ${a.d} ${a.u}`]
     :!S.running?['GPS đang tắt','Bấm Bật GPS']
-    :S.limit==null?['Chưa có giới hạn','Đoạn này chưa có dữ liệu']:['Đúng tốc độ',`Giới hạn ${S.limit} km/h`];
+    :S.limit==null?['Chưa có giới hạn','Đoạn này chưa có dữ liệu']:['Đúng tốc độ',S.est?`Tối đa ${S.limit} theo luật (ước tính)`:`Giới hạn ${S.limit} km/h`];
   h+=T(645,top+60,`<b style="display:block;font-size:54px;line-height:76px;white-space:normal;color:${a&&!over?'#b06000':ink}">${msg[0]}</b><span style="display:block;font-size:40px;line-height:60px;color:${soft}">${msg[1]}</span>`,'width:535px;white-space:normal;z-index:3');
   const btn=(x,w,icon,text,bg,fg,act)=>gbox(x,top+305,w,112,gmid(icon,text,44),`border-radius:56px;box-shadow:none;background:${bg};color:${fg};font-weight:700`,act);
   if(n)h+=T(48,top+325,`<b style="font-size:56px;color:${over?'#fff':'#188038'}">${n.min} phút</b> <span style="font-size:36px;color:${soft}">${vn(n.km)} km</span>`,'z-index:3')

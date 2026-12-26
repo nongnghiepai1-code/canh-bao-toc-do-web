@@ -37,12 +37,58 @@ function matchRoad(pos,heading){
   }
   return best;
 }
+/* Đường chưa gắn biển trên bản đồ: ước tính theo Thông tư 38/2024 cho ô tô con (luôn ghi rõ là ước tính) */
+let near={roads:[],areas:[],at:null},nearBusy=false,nearTry=0,estLast=null,estCount=0,estMiss=0;
+async function loadNear(){
+  if(nearBusy||DEMO||S.sim||Date.now()-nearTry<20000||(near.at&&dist(S,near.at)<700))return;
+  nearBusy=true;nearTry=Date.now();
+  const at={lat:S.lat,lng:S.lng},a=`(around:1200,${at.lat},${at.lng})`;
+  try{
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};);out tags geom;`})});
+    if(!r.ok)throw 0;
+    const roads=[],areas=[];
+    for(const el of (await r.json()).elements){
+      if(!el.geometry)continue;
+      const t=el.tags,g=el.geometry.map(p=>[p.lat,p.lon]);
+      if(t.highway)roads.push({type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});else areas.push(g);
+    }
+    near={roads,areas,at};
+  }catch(e){}
+  nearBusy=false;
+}
+function inside(p,g){
+  let hit=false;
+  for(let i=0,j=g.length-1;i<g.length;j=i++){const [a,b]=g[i],[c,d]=g[j];if((b>p.lng)!==(d>p.lng)&&p.lat<(c-a)*(p.lng-b)/(d-b)+a)hit=!hit}
+  return hit;
+}
+function estimate(pos,heading){
+  let best=null,around=0;
+  for(const w of near.roads){
+    let close=Infinity;
+    for(let i=1;i<w.g.length;i++){
+      const s=segment(pos,w.g[i-1],w.g[i]);close=Math.min(close,s.d);
+      if(s.d<=25&&(!best||s.d<best.d)&&(angle(heading,s.h)<=35||(!w.one&&angle(heading,(s.h+180)%360)<=35)))best={d:s.d,w};
+    }
+    if(close<=150)around++;
+  }
+  if(!best)return null;
+  const w=best.w,dual=w.one&&(w.lanes>=2||(!w.lanes&&(w.type==='trunk'||w.type==='primary')));
+  /* không chắc thì lấy mức thấp: đường nhỏ, trong khu dân cư, hoặc nhiều ngã rẽ quanh xe */
+  const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||near.areas.some(g=>inside(pos,g));
+  return town?(dual?60:50):(dual?90:80);
+}
 function followRoad(){
   if((!Roads.center||dist(S,Roads.center)>3000)&&Date.now()-roadTry>60000&&!S.sim)loadRoads();
+  loadNear();
   if(S.speed<10||S.heading==null)return;
   if(S.hold&&dist(S,S.hold)<2000)return; /* biển do mình lưu được ưu tiên trong 2 km */
-  S.hold=null;
+  if(S.hold){S.hold=null;S.limit=null}
   const m=matchRoad(S,S.heading);
-  if(m){S.limit=m.limit;S.fromRoad=true;offRoad=0}
-  else if(S.fromRoad&&++offRoad>=5){S.limit=null;S.fromRoad=false}
+  if(m){S.limit=m.limit;S.fromRoad=true;S.est=false;offRoad=0;return}
+  if(S.fromRoad){if(++offRoad<5)return;S.limit=null;S.fromRoad=false}
+  if(S.limit!=null&&!S.est)return;
+  const e=estimate(S,S.heading);
+  if(e==null){if(S.est&&++estMiss>=5){S.limit=null;S.est=false}return}
+  estMiss=0;estCount=e===estLast?estCount+1:1;estLast=e;
+  if(S.limit==null||estCount>=4){S.limit=e;S.est=true}
 }

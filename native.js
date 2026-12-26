@@ -48,7 +48,7 @@
   let sent='',at=0,shown=false;
   window.CAR=()=>{
     if(!S.running){if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
-    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:a?`${a.title} · ${a.d} ${a.u}`:(S.fix?'':'Đang dò GPS')};
+    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:a?`${a.title} · ${a.d} ${a.u}`:(S.fix?(S.est?'Ước tính theo luật':''):'Đang dò GPS')};
     const key=JSON.stringify(state);
     if(key===sent||(Date.now()-at<1000&&!state.over))return;
     sent=key;at=Date.now();shown=true;call('SpeedActivity','update',state).catch(()=>{sent=''});

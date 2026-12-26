@@ -16,6 +16,34 @@
     },
     clearWatch(id){Promise.resolve(watchers[id]).then(w=>call('BackgroundGeolocation','removeWatcher',{id:w}));delete watchers[id]}
   }});
+  /* nhận giọng nói tiếng Việt: giả lập webkitSpeechRecognition bằng plugin của máy */
+  const SR='SpeechRecognition';
+  window.SpeechRecognition=class{
+    start(){
+      let text='',timer,ended=false,ids=[];
+      const finish=async error=>{
+        if(ended)return;ended=true;clearTimeout(timer);
+        await call(SR,'stop').catch(()=>{});await call(SR,'removeAllListeners').catch(()=>{});
+        if(error)this.onerror&&this.onerror({error});
+        else if(text){const r=[{transcript:text}];r.isFinal=true;this.onresult&&this.onresult({results:[r]})}
+        this.onend&&this.onend();
+      };
+      this.stop=()=>finish();
+      /* im lặng 2 giây sau câu nói thì coi như xong; chưa nói gì thì đợi 8 giây */
+      const wait=ms=>{clearTimeout(timer);timer=setTimeout(()=>finish(),ms)};
+      (async()=>{
+        const p=await call(SR,'requestPermissions');
+        if(p.speechRecognition!=='granted')return finish('not-allowed');
+        if(ended)return;
+        C.nativeCallback(SR,'addListener',{eventName:'partialResults'},d=>{
+          if(ended||!d?.matches?.[0])return;text=d.matches[0];
+          const r=[{transcript:text}];r.isFinal=false;this.onresult&&this.onresult({results:[r]});wait(2000);
+        });
+        wait(8000);
+        await call(SR,'start',{language:this.lang||'vi-VN',partialResults:true,popup:false,maxResults:1});
+      })().catch(()=>finish('not-allowed'));
+    }
+  };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   window.nativeSpeak=(text,rate)=>call('TextToSpeech','stop').catch(()=>{}).then(()=>call('TextToSpeech','speak',{text,lang:'vi-VN',rate,category:'playback'})).catch(()=>{});
 })();

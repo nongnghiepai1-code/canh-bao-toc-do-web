@@ -4,7 +4,24 @@
 (()=>{
   const $=id=>document.getElementById(id),panel=$('panel'),fab=$('fab');
   if(DEMO){fab.hidden=true;return}
-  let view='chat',chat=[],busy=false;
+  let view='chat',chat=[],busy=false,ear=null;
+  const Ear=()=>!window.webkit?.messageHandlers?.claude&&(window.SpeechRecognition||window.webkitSpeechRecognition);
+  const quiet=()=>{window.Capacitor?.isNativePlatform?.()?Capacitor.nativePromise('TextToSpeech','stop',{}).catch(()=>{}):window.speechSynthesis?.cancel()};
+  function read(text){
+    if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);
+    if(!window.speechSynthesis)return;
+    const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;speechSynthesis.cancel();speechSynthesis.speak(u);
+  }
+  function listen(){
+    if(ear)return ear.stop();
+    const R=Ear();if(!R||busy)return;
+    quiet();
+    let said='';const r=new R();r.lang='vi-VN';r.interimResults=true;
+    r.onresult=e=>{const x=e.results[e.results.length-1];said=x[0].transcript;const i=panel.querySelector('[name=q]');if(i)i.value=said};
+    r.onerror=e=>{if(e.error==='not-allowed')toast('Chưa được cấp quyền micro hoặc nhận giọng nói.')};
+    r.onend=()=>{ear=null;draw();if(said)send(said,true)};
+    ear=r;draw();r.start();
+  }
   const NAMES={drive:'Lái xe',map:'Bản đồ',points:'Điểm lưu',trips:'Hành trình',settings:'Cài đặt'};
   const SYSTEM='Bạn là trợ lý trong app cảnh báo tốc độ cho người lái xe ở Việt Nam. Trả lời tiếng Việt, ngắn gọn, dễ hiểu. Chỉ dùng số liệu được cung cấp; không có thì nói không có. Không khẳng định một đoạn đường không giới hạn tốc độ chỉ vì app không có dữ liệu. Bạn chỉ trả lời, không điều khiển được app.';
   const context=()=>JSON.stringify({manHinh:NAMES[tab],soLieu:FB.stats(),deXuat:FB.suggest(),chuyenGanDay:S.trips.slice(0,10).map(t=>({ngay:new Date(t.start).toLocaleDateString('vi-VN'),km:+t.km.toFixed(1),tocDoMax:t.max,vuotToc:t.over})),dangChay:S.running,tocDo:S.speed,gioiHan:S.limit});
@@ -28,12 +45,12 @@
     if(j.stop_reason==='refusal')return 'Claude từ chối trả lời câu này.';
     return j.content.filter(b=>b.type==='text').map(b=>b.text).join('')||'Claude không trả lời.';
   }
-  async function send(q){
+  async function send(q,voice){
     q=q.trim();if(!q||busy)return;busy=true;
     const history=chat.slice();chat.push({me:1,text:q},{text:'Đang trả lời...'});draw();
     let out;
     try{chat=history;out=await ask(q)}catch(e){out=`Không gọi được Claude: ${e.message||e}\n\n${local(q)}`}
-    chat=[...history,{me:1,text:q},{text:out}];busy=false;draw();
+    chat=[...history,{me:1,text:q},{text:out}];busy=false;draw();if(voice)read(out);
   }
   const esc2=s=>esc(String(s));
   const row=(k,v)=>`<span>${k}</span><b>${v??'--'}</b>`;
@@ -66,7 +83,7 @@
     }
   };
   function draw(){
-    panel.innerHTML=`<header>${[['chat','Trợ lý'],['stats','Chỉ số'],['account','Tài khoản']].map(([k,n])=>`<button data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}<button class="x" data-do="close">✕</button></header><div id="body">${VIEWS[view]()}</div>${view==='chat'?'<form id="ask" data-form="ask"><input class="in" name="q" placeholder="Hỏi trợ lý..." autocomplete="off"><button class="pb">Gửi</button></form>':''}`;
+    panel.innerHTML=`<header>${[['chat','Trợ lý'],['stats','Chỉ số'],['account','Tài khoản']].map(([k,n])=>`<button data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}<button class="x" data-do="close">✕</button></header><div id="body">${VIEWS[view]()}</div>${view==='chat'?'<form id="ask" data-form="ask">'+(Ear()?`<button type="button" class="pb mic ${ear?'on':''}" data-do="mic" aria-label="Hỏi bằng giọng nói">${ear?'⏹':'🎤'}</button>`:'')+`<input class="in" name="q" placeholder="${ear?'Đang nghe, bạn nói đi...':'Hỏi trợ lý...'}" autocomplete="off"><button class="pb">Gửi</button></form>`:''}`;
     if(view==='chat')$('body').scrollTop=1e6;
   }
   fab.onclick=()=>{panel.hidden=false;fab.hidden=true;draw()};
@@ -76,7 +93,8 @@
     if(v){view=v;return draw()}
     if(q)return send(q);
     if(!act)return;
-    if(act==='close'){panel.hidden=true;fab.hidden=false;return}
+    if(act==='mic')return listen();
+    if(act==='close'){ear?.stop();quiet();panel.hidden=true;fab.hidden=false;return}
     if(act==='yes'||act==='no'){FB.vote(act==='yes');toast('Đã ghi nhận.')}
     if(act==='good'||act==='bad'){FB.note(tab,act==='good',$('note').value);toast('Đã lưu góp ý.')}
     if(act==='unmute')FB.unmute();

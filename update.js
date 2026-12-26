@@ -1,0 +1,42 @@
+'use strict';
+/* Nút "Cập nhật phiên bản": tải bản mới, kiểm tra chữ ký rồi chuyển app sang bản đó. */
+const Updater=(()=>{
+  const BASE='https://nongnghiepai1-code.github.io/canh-bao-toc-do-web/';
+  const PUBLIC_KEY={"kty":"EC","crv":"P-256","x":"rbSkVDg9PaEpsB_mtXQPXxtObzX1prAn96N4l_KzZIo","y":"0XyM2AdOwog3_755Jfe3UPpc_Cl6x-JZsnAhtzl4QUQ"};
+  const un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+  const get=async p=>{const r=await fetch(BASE+p+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('máy chủ trả lỗi '+r.status);return r};
+  let busy=false;
+  async function run(){
+    if(busy)return;busy=true;
+    try{
+      toast('Đang kiểm tra bản mới...');
+      const {body,sig}=await(await get('update.json')).json();
+      const key=await crypto.subtle.importKey('jwk',PUBLIC_KEY,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+      if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,un(sig),new TextEncoder().encode(body)))throw new Error('bản cập nhật sai chữ ký');
+      const {version,files}=JSON.parse(body);
+      if(version.localeCompare(APP_VERSION,undefined,{numeric:true})<=0)return toast('Đang là bản mới nhất ('+APP_VERSION+').');
+      const C=window.Capacitor;
+      if(!C?.isNativePlatform?.()){
+        for(const k of await caches.keys())await caches.delete(k);
+        return location.reload();
+      }
+      const call=(p,m,o)=>C.nativePromise(p,m,o||{}),dir='ionic_built_snapshots/'+version,directory='LIBRARY_NO_CLOUD';
+      const list=Object.entries(files);let done=0;
+      for(const [file,hash] of list){
+        if(!/^[\w./-]+$/.test(file)||file.includes('..'))throw new Error('tên file không hợp lệ');
+        toast('Đang tải bản '+version+' ('+(++done)+'/'+list.length+')');
+        const data=new Uint8Array(await(await get(file)).arrayBuffer());
+        if(b64(new Uint8Array(await crypto.subtle.digest('SHA-256',data)))!==hash)throw new Error('file tải về bị sai, thử lại sau ít phút');
+        await call('Filesystem','writeFile',{path:dir+'/'+file,directory,data:b64(data),recursive:true});
+      }
+      const {uri}=await call('Filesystem','getUri',{path:dir,directory});
+      const path=decodeURIComponent(uri.replace(/^file:\/\//,''));
+      /* gửi liền hai lệnh: lệnh đầu nạp lại trang, lệnh sau ghi nhớ cho lần mở sau */
+      call('WebView','setServerBasePath',{path});
+      call('WebView','persistServerBasePath');
+    }catch(e){toast('Không cập nhật được: '+(e.message||e))}
+    finally{busy=false}
+  }
+  return{run};
+})();

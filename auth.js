@@ -39,7 +39,7 @@ const Auth=(()=>{
     db.keys[me.name]={iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes(bits),enc.encode(key)))};apiKey=key;put();
   }
   /* nhân viên: được lái, xem, lưu điểm; không được xoá, nhập/xuất, đổi cài đặt */
-  const OWNER_ONLY=['wipe','point','import','export','toggle','tol'];
+  const OWNER_ONLY=['wipe','point','import','export','toggle','tol','update'];
   function lock(){
     const el=document.getElementById('lock');
     el.hidden=false;el.innerHTML='<form><h2>Cảnh báo tốc độ</h2><input class="in" name="u" placeholder="Tên đăng nhập" autocomplete="username"><input class="in" name="p" type="password" placeholder="Mật khẩu" autocomplete="current-password"><button class="pb">Đăng nhập</button><p class="note" role="alert"></p></form>';

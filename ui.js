@@ -142,7 +142,10 @@ V.settings=()=>{
   const row=(icon,y)=>box('a',93,y,82,82,`<div style="padding:17px">${I(icon,48,'#779dff')}</div>`,'border-radius:25px;background:#23354e');
   const ln=y=>`<div class="line" style="left:96px;top:${y}px;width:1014px"></div>`;
   const c=DEMO?[72,48,8]:counts(),total=c[0]+c[1]+c[2];
-  let h=header('Cài đặt','Cảnh báo và chẩn đoán','shield-check','')+box('card soft',55,304,1097,464)+C('Cảnh báo tốc độ',96,323,45,800)
+  const mac=!!window.webkit?.messageHandlers?.claude;
+  let h=header('Cài đặt','Cảnh báo và chẩn đoán','shield-check','')
+   +(mac?C('Phiên bản '+APP_VERSION,55,330,34,700,'gray'):box('btn mint',55,304,1097,120,I('refresh-cw',48)+'Cập nhật phiên bản (đang '+APP_VERSION+')','','data-act="update"'))
+   +'<div style="position:absolute;left:0;top:150px">'+box('card soft',55,304,1097,464)+C('Cảnh báo tốc độ',96,323,45,800)
    +row('radar',408)+C('Tự giãn khoảng cách',208,408,36,700)+C('Theo tốc độ hiện tại',208,452,30,400,'gray')+sw('auto',416)+ln(503)
    +row('gauge',529)+C('Dung sai vượt tốc',208,528,36,700)+C('Theo biển giới hạn',208,572,30,400,'gray')+box('a',923,529,185,78,`+${s.tol} km/h`,'border:2.5px solid #34466a;border-radius:40px;background:#202d4a;color:#7da0ff;text-align:center;line-height:74px;font-size:32px;font-weight:700','data-act="tol"')+ln(624)
    +row('navigation',652)+C('Lọc theo hướng xe',208,652,36,700)+C('Hạn chế cảnh báo nhầm',208,696,30,400,'gray')+sw('dir',660)
@@ -156,7 +159,7 @@ V.settings=()=>{
   h+=C('Tọa độ',96,2075,32,400,'gray')+T(500,2075,`<b>${S.fix?S.lat.toFixed(5)+', '+S.lng.toFixed(5):'--'}</b>`,'width:608px;text-align:right;font-size:32px')+ln(2139)+C('Nguồn dữ liệu',96,2171,32,400,'gray')+C(`Tự lưu ${c[0]} · OSM ${c[1]} · Nhập ${c[2]}`,400,2171,32,700,'','width:708px;text-align:right')
    +box('btn',55,2390,1097,115,I('car',48)+'Màn hình Apple CarPlay','','data-act="carplay"')+box('btn',55,2525,1097,115,I('monitor-smartphone',48)+'Màn hình Android Auto','','data-act="androidauto"')+box('btn',55,2660,1097,115,I('route',48)+'Chạy mô phỏng thử cảnh báo','','data-act="sim"')
    +C(`Dữ liệu đường OSM: ${Roads.at?Roads.ways.length+' đoạn, tải ngày '+new Date(Roads.at).toLocaleDateString('vi-VN'):'chưa tải'}<br>Camera OSM ở Việt Nam còn rất ít. Luôn làm theo biển báo thực tế.`,55,2800,30,400,'gold','width:1097px;text-align:center;line-height:1.6');
-  return [h,3200];
+  return [h+'</div>',3350];
 };
 
 let rec=null,heard='';
@@ -322,6 +325,7 @@ let pressing=0;addEventListener('pointerdown',()=>pressing=Date.now());addEventL
 window.onDrive=()=>{updateNav();moveMap();if(Date.now()-pressing>800&&!(tab==='settings'&&!overlay&&!land&&document.activeElement?.id==='rate'))render()};
 function go(o){overlay=o;land=null;$('scroll').scrollTop=0;render()}
 const ACT={
+  update:()=>Updater.run(),
   tab:v=>{tab=v;adding=false;follow=true;go(null)},
   sound:()=>{S.set.sound=!S.set.sound;persist();if(S.set.sound)speak('Đã bật âm thanh');else window.speechSynthesis?.cancel();render()},
   gps:()=>S.running?stop():startGps(), sim:()=>{tab='drive';startSim();go(null)},

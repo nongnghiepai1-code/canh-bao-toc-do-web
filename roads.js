@@ -30,7 +30,7 @@ function segment(p,a,b){
 }
 function matchRoad(pos,heading){
   let best=null;
-  for(const w of Roads.ways)for(let i=1;i<w.g.length;i++){
+  for(const w of Roads.ways.concat(Roads.trip||[]))for(let i=1;i<w.g.length;i++){
     const s=segment(pos,w.g[i-1],w.g[i]);if(s.d>25||(best&&s.d>=best.d))continue;
     const fwd=angle(heading,s.h)<=35,back=!w.one&&angle(heading,(s.h+180)%360)<=35;
     if((fwd&&w.f)||(back&&w.b))best={d:s.d,limit:fwd?w.f:w.b};

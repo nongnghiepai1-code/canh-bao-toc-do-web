@@ -6,7 +6,7 @@ const load=(k,d)=>{if(DEMO)return d;try{return JSON.parse(localStorage.getItem(k
 const save=(k,v)=>{if(DEMO)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.')}};
 const S={
   points:load(KEY,[]).filter(p=>!p.demo).map(p=>({...p,source:p.source||'manual'})), trips:load(TKEY,[]),
-  set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5,name:'Thắng',pronoun:'anh'},load(SKEY,{})),
+  set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5,name:'Thắng',pronoun:'anh',autoGps:true,theme:'auto'},load(SKEY,{})),
   running:false,speed:0,limit:null,lat:11.94187,lng:108.44666,fix:false,heading:null,acc:null,alt:null,
   near:null,nearDist:Infinity,over:false,trip:null,watch:null,sim:null
 };
@@ -70,6 +70,7 @@ function onFix(f){
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
   if(S.set.rest&&S.trip&&now-S.trip.start>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
   window.FB&&FB.fix(!was&&S.over);
+  window.PRO&&PRO.fix();
   if(window.onDrive)onDrive();
 }
 let wake;
@@ -113,6 +114,7 @@ function stop(){
   S.points=S.points.filter(p=>!p.demo);
   if(simulated){S.fix=false;S.near=null;S.limit=null}
   S.hold=null;
+  window.PRO&&PRO.end(simulated?null:S.trip);
   S.trip=null;S.running=false;S.speed=0;S.over=false;wake&&wake.release().catch(()=>{});persist();render();
   window.CAR&&CAR();
 }
@@ -133,9 +135,14 @@ function importText(text){
     let list;
     if(text.trim().startsWith('<')){
       list=[...new DOMParser().parseFromString(text,'text/xml').querySelectorAll('wpt')].map(w=>{const name=w.querySelector('name')?.textContent||'',v=parseInt(name.match(/\d{2,3}/)),cam=/cam/i.test(name),res=/dân cư/i.test(name);return{type:cam?'camera':res?'residential':'speed',value:cam?0:v||50,lat:parseFloat(w.getAttribute('lat')),lng:parseFloat(w.getAttribute('lon'))}}).filter((p,i)=>p.type!=='speed'||p.value);
-    }else list=JSON.parse(text);
+    }else if(/^\s*[\[{]/.test(text))list=JSON.parse(text);
+    else{ /* CSV: vĩ độ, kinh độ, loại (camera / tốc độ / dân cư), giá trị */
+      list=text.split(/\r?\n/).map(l=>{const c=l.split(/[,;\t]/).map(x=>x.trim()),lat=parseFloat(c[0]),lng=parseFloat(c[1]),k=(c[2]||'camera').toLowerCase(),v=parseInt(c[3]||c[2]);
+        const type=/cam|phạt/.test(k)?'camera':/dân|resi/.test(k)?'residential':'speed';return{type,value:type==='camera'?0:v||50,lat,lng}}).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+      if(!list.length)throw 0;
+    }
     const n=merge(list.slice(0,5000).map(p=>({...p,source:'import'})));toast(`Đã nhập ${n} điểm mới.`);render();
-  }catch(e){toast('File không đúng định dạng JSON / GPX.')}
+  }catch(e){toast('File không đúng định dạng JSON / GPX / CSV.')}
 }
 function exportJson(){
   if(!S.points.length)return toast('Chưa có điểm nào để xuất.');

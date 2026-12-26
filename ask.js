@@ -8,19 +8,40 @@
   const side=p=>{if(S.heading==null)return'';const d=(bearing(S,p)-S.heading+360)%360;return d<45||d>315?' phía trước':d<135?' bên phải':d>225?' bên trái':' phía sau'};
   let place=null; /* chỗ vừa nhắc tới, để nói "đi đến đó" */
 
-  const POI=[[/xăng|đổ dầu/,'["amenity"="fuel"]','cây xăng'],[/cà phê|cafe/,'["amenity"="cafe"]','quán cà phê'],[/quán (ăn|cơm|phở|nhậu)|ăn (cơm|sáng|trưa|tối) ở|nhà hàng|chỗ ăn/,'["amenity"~"^(restaurant|fast_food)$"]','quán ăn'],
-    [/bệnh viện|trạm y tế|cấp cứu/,'["amenity"~"^(hospital|clinic)$"]','cơ sở y tế'],[/sửa xe|gara|ga ra|vá (xe|lốp|vỏ)/,'["shop"~"^(car_repair|tyres)$"]','chỗ sửa xe'],[/nhà nghỉ|khách sạn|chỗ ngủ/,'["tourism"~"^(hotel|motel|guest_house)$"]','chỗ nghỉ'],
-    [/atm|rút tiền|cây rút/,'["amenity"="atm"]','cây ATM'],[/công an|đồn/,'["amenity"="police"]','trụ sở công an'],[/vệ sinh|toilet/,'["amenity"="toilets"]','nhà vệ sinh']];
-  async function nearby([,tag,name]){
-    if(!S.fix)return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Bấm Bật GPS rồi hỏi lại nghen.';
-    for(const r of [3000,15000]){
-      const j=await get('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:8];nwr${tag}(around:${r},${S.lat},${S.lng});out center tags 60;`})});
-      const list=j.elements.map(e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,name:e.tags?.name||''})).filter(p=>p.lat!=null).sort((a,b)=>dist(S,a)-dist(S,b));
-      if(!list.length)continue;
-      const p=list[0];place={to:{lat:p.lat,lng:p.lng},name:p.name||name};
-      return`${name[0].toUpperCase()+name.slice(1)} gần nhất${p.name?' là '+p.name:''}, cách ${far(dist(S,p))}${side(p)}. Muốn tới thì nói: đi đến đó.`;
+  const POI=[[/xăng|đổ dầu|cây dầu/,'["amenity"="fuel"]','cây xăng','Gas Station'],[/cà phê|cafe/,'["amenity"="cafe"]','quán cà phê','Coffee Shop'],[/quán (ăn|cơm|phở|nhậu)|ăn (cơm|sáng|trưa|tối) ở|nhà hàng|chỗ ăn/,'["amenity"~"^(restaurant|fast_food)$"]','quán ăn','Food'],
+    [/bệnh viện|trạm y tế|cấp cứu/,'["amenity"~"^(hospital|clinic)$"]','cơ sở y tế','Hospital,Medical Clinic'],[/sửa xe|gara|ga ra|vá (xe|lốp|vỏ)/,'["shop"~"^(car_repair|tyres)$"]','chỗ sửa xe','Auto Maintenance'],[/nhà nghỉ|khách sạn|chỗ ngủ/,'["tourism"~"^(hotel|motel|guest_house)$"]','chỗ nghỉ','Hotel'],
+    [/atm|rút tiền|cây rút/,'["amenity"="atm"]','cây ATM','ATM'],[/công an|đồn/,'["amenity"="police"]','trụ sở công an','Police Station'],[/vệ sinh|toilet/,'["amenity"="toilets"]','nhà vệ sinh','Public Restroom']];
+  /* chưa bật GPS thì tự bật và chờ có sóng, khỏi bắt người lái bấm rồi hỏi lại */
+  async function located(){
+    if(S.fix)return true;
+    if(!S.running)startGps();
+    for(let i=0;i<24&&!S.fix;i++)await new Promise(r=>setTimeout(r,500));
+    return S.fix;
+  }
+  /* hai nguồn: ArcGIS (nhanh, nhiều điểm) rồi tới OpenStreetMap */
+  async function arc(cat){
+    const j=await get(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&category=${encodeURIComponent(cat)}&location=${S.lng},${S.lat}&maxLocations=20&outFields=PlaceName`);
+    return(j.candidates||[]).map(c=>({lat:c.location.y,lng:c.location.x,name:c.attributes?.PlaceName||c.address.split(',')[0]}));
+  }
+  async function osm(tag){
+    const j=await get('https://overpass-api.de/api/interpreter',{method:'POST',body:new URLSearchParams({data:`[out:json][timeout:8];nwr${tag}(around:15000,${S.lat},${S.lng});out center tags 60;`})});
+    return j.elements.map(e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,name:e.tags?.name||''})).filter(p=>p.lat!=null);
+  }
+  async function nearby([,tag,name,cat]){
+    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại nghen.';
+    /* trạm cấp phát nội bộ của quân đội, cơ quan không bán cho dân */
+    const within=l=>l.filter(p=>dist(S,p)<30000&&!/quân sự|quốc phòng|cấp phát|nội bộ/i.test(p.name)).sort((a,b)=>dist(S,a)-dist(S,b));
+    let list=[],failed=0;
+    for(const source of [()=>arc(cat),()=>osm(tag)]){
+      try{list=within(await source())}catch(e){failed++}
+      if(list.length)break;
     }
-    return`Bản đồ của em không thấy ${name} nào trong 15 cây số quanh đây.`;
+    if(!list.length){if(failed===2)throw 0;return`Em không thấy ${name} nào trong 30 cây số quanh đây.`}
+    /* ưu tiên chỗ nằm phía trước, đỡ phải quay đầu */
+    const ahead=S.speed>=15&&S.heading!=null&&list.find(p=>angle(S.heading,bearing(S,p))<60);
+    const p=ahead&&dist(S,ahead)<Math.max(3000,dist(S,list[0])*2.5)?ahead:list[0];
+    place={to:{lat:p.lat,lng:p.lng},name:p.name||name};
+    return`${name[0].toUpperCase()+name.slice(1)} gần nhất${p.name?' là '+p.name:''}, cách ${far(dist(S,p))}${side(p)}. Muốn tới thì nói: đi đến đó.`;
   }
   async function weather(q){
     if(!S.fix)return'Em chưa bắt được GPS nên chưa xem thời tiết chỗ mình được.';

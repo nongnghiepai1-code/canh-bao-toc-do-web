@@ -61,9 +61,10 @@
   }
   const month=d=>{const x=new Date(d);return`${x.getMonth()+1}/${x.getFullYear()}`};
   const money=n=>Math.round(n).toLocaleString('vi-VN')+' đ';
+  const price=()=>+fuel.price||window.FUEL?.price()||0; /* để trống thì lấy giá hôm nay */
   function totals(m){
     const list=trips.filter(t=>month(t.start)===m),km=list.reduce((a,t)=>a+t.km,0),litre=km*(+fuel.use||0)/100;
-    return{list,km,litre,hours:list.reduce((a,t)=>a+(t.end-t.start),0)/36e5,cost:+fuel.price?litre*+fuel.price:null,over:list.reduce((a,t)=>a+(t.over||0),0)};
+    return{list,km,litre,hours:list.reduce((a,t)=>a+(t.end-t.start),0)/36e5,cost:price()?litre*price():null,over:list.reduce((a,t)=>a+(t.over||0),0)};
   }
   const csv=m=>{const x=totals(m);return`Sổ chuyến tháng ${m}\nNgày;Giờ đi;Giờ đến;Km;Vượt tốc\n`+x.list.map(t=>[new Date(t.start).toLocaleDateString('vi-VN'),new Date(t.start).toLocaleTimeString('vi-VN'),new Date(t.end).toLocaleTimeString('vi-VN'),vn(t.km),t.over||0].join(';')).join('\n')+`\nTổng ${vn(x.km)} km; dầu ước tính ${vn(x.litre)} lít${x.cost!=null?'; khoảng '+money(x.cost):''}`};
   function book(picked){
@@ -72,7 +73,7 @@
     const box=sheet('Sổ chuyến đi',
       `<div style="display:flex;gap:8px;overflow:auto;margin-bottom:10px">${months.slice(0,12).map(k=>btn('Tháng '+k,'m:'+k,'flex:none;'+(k===m?'background:#1a73e8':''))).join('')}</div>`
       +card(`<div style="font-size:30px;font-weight:800">${vn(x.km)} km</div><div style="color:#c3ccdd">${x.list.length} chuyến · ${vn(x.hours)} giờ · ${x.over} lần vượt tốc</div><div style="color:#ffc66b;margin-top:6px">Dầu ước tính ${vn(x.litre)} lít${x.cost!=null?' · khoảng '+money(x.cost):' · nhập giá dầu để tính tiền'}</div>`)
-      +input('tk-use','Xe ăn bao nhiêu lít / 100 km',fuel.use,'decimal')+input('tk-price','Giá dầu hôm nay (đồng / lít)',fuel.price,'numeric')+btn('Lưu và tính lại','save')+btn('Gửi sổ tháng này','send')
+      +input('tk-use','Xe ăn bao nhiêu lít / 100 km',fuel.use,'decimal')+input('tk-price','Giá dầu (để trống = lấy giá hôm nay)',fuel.price,'numeric')+btn('Lưu và tính lại','save')+btn('Gửi sổ tháng này','send')
       +'<div style="margin-top:14px">'+x.list.slice(0,60).map(t=>card(`<b>${new Date(t.start).toLocaleString('vi-VN',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}</b> · ${vn(t.km)} km · ${Math.max(1,Math.round((t.end-t.start)/60000))} phút`)).join('')+'</div>',
       a=>{
         if(a.startsWith('m:'))return book(a.slice(2));

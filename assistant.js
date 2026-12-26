@@ -24,6 +24,7 @@
   }
   const NAMES={drive:'Lái xe',map:'Bản đồ',points:'Điểm lưu',trips:'Hành trình',settings:'Cài đặt'};
   const SYSTEM='Bạn là trợ lý trong app cảnh báo tốc độ cho người lái xe ở Việt Nam. Trả lời tiếng Việt, ngắn gọn, dễ hiểu. Chỉ dùng số liệu được cung cấp; không có thì nói không có. Không khẳng định một đoạn đường không giới hạn tốc độ chỉ vì app không có dữ liệu. Bạn chỉ trả lời, không điều khiển được app.';
+  const address=()=>driver()?` Người dùng tên ${S.set.name.trim()}; luôn gọi họ là "${driver()}".`:'';
   const context=()=>JSON.stringify({manHinh:NAMES[tab],soLieu:FB.stats(),deXuat:FB.suggest(),chuyenGanDay:S.trips.slice(0,10).map(t=>({ngay:new Date(t.start).toLocaleDateString('vi-VN'),km:+t.km.toFixed(1),tocDoMax:t.max,vuotToc:t.over})),dangChay:S.running,tocDo:S.speed,gioiHan:S.limit});
   const brain=()=>window.webkit?.messageHandlers?.claude?'Claude Code trên máy này':Auth.key()?'Claude API':'Trả lời từ số liệu trên máy (chưa gắn Claude)';
   function local(q){
@@ -36,10 +37,10 @@
   async function ask(q){
     const prompt=`Số liệu hiện tại (JSON): ${context()}\n\n${chat.slice(-6).map(m=>(m.me?'Người lái: ':'Trợ lý: ')+m.text).join('\n')}\nNgười lái: ${q}`;
     const desk=window.webkit?.messageHandlers?.claude;
-    if(desk)return desk.postMessage({system:SYSTEM,prompt});
+    if(desk)return desk.postMessage({system:SYSTEM+address(),prompt});
     if(!Auth.key())return local(q);
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(60000),headers:{'content-type':'application/json','x-api-key':Auth.key(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:'claude-opus-5-6',max_tokens:4000,system:SYSTEM,messages:[{role:'user',content:prompt}]})});
+      body:JSON.stringify({model:'claude-opus-5-6',max_tokens:4000,system:SYSTEM+address(),messages:[{role:'user',content:prompt}]})});
     const j=await r.json();
     if(!r.ok)throw new Error(r.status===401?'Khoá API không đúng.':j.error?.message||('Lỗi '+r.status));
     if(j.stop_reason==='refusal')return 'Claude từ chối trả lời câu này.';
@@ -50,6 +51,7 @@
     const history=chat.slice();chat.push({me:1,text:q},{text:'Đang trả lời...'});draw();
     let out;
     try{chat=history;out=await ask(q)}catch(e){out=`Không gọi được Claude: ${e.message||e}\n\n${local(q)}`}
+    if(driver()&&!out.toLowerCase().includes(driver().toLowerCase()))out=`${Driver()} ơi, ${out}`;
     chat=[...history,{me:1,text:q},{text:out}];busy=false;draw();if(voice)read(out);
   }
   const esc2=s=>esc(String(s));

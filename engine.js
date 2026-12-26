@@ -6,7 +6,7 @@ const load=(k,d)=>{if(DEMO)return d;try{return JSON.parse(localStorage.getItem(k
 const save=(k,v)=>{if(DEMO)return;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.')}};
 const S={
   points:load(KEY,[]).filter(p=>!p.demo).map(p=>({...p,source:p.source||'manual'})), trips:load(TKEY,[]),
-  set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5},load(SKEY,{})),
+  set:Object.assign({auto:true,tol:0,dir:true,slope:true,curve:true,rest:true,sound:true,rate:.5,name:'Thắng',pronoun:'anh'},load(SKEY,{})),
   running:false,speed:0,limit:null,lat:11.94187,lng:108.44666,fix:false,heading:null,acc:null,alt:null,
   near:null,nearDist:Infinity,over:false,trip:null,watch:null,sim:null
 };
@@ -19,7 +19,16 @@ const label=p=>p.type==='camera'?'Camera cảnh báo':p.type==='residential'?'Kh
 
 let audio;
 function beep(urgent){if(!S.set.sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=urgent?880:587;o.type=urgent?'square':'sine';g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch(e){}}
-function speak(text,urgent){if(!S.set.sound)return;beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+/* xưng hô theo tên tài xế đặt trong Cài đặt */
+const driver=()=>{const n=(S.set.name||'').trim();return n?`${S.set.pronoun} ${n}`:''};
+const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};
+function personal(text){
+  const d=driver();if(!d)return text;
+  if(text.startsWith('Cảnh báo vượt tốc độ'))return text.replace('Cảnh báo vượt tốc độ',`Cảnh báo ${d} vượt quá tốc độ`);
+  if(/^(Chú ý|Sắp )/.test(text))return `${Driver()} ${text[0].toLowerCase()}${text.slice(1)}`;
+  return text.replace(/^Bạn /,Driver()+' ');
+}
+function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
 
 function addPoint(type,value,lat,lng,heading){
   const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};

@@ -43,7 +43,7 @@ V.drive=()=>{
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
    +sign(453,1045,300,S.limit,130);
   const card=(bg,html)=>box('a',52,1390,1102,300,html,`background:${bg};border-radius:72px`);
-  if(over)h+=card('#ff4d55','')+C('Giảm tốc độ',52,1442,104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
+  if(over)h+=card('#ff4d55','')+C(driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',52,1442,driver()?76:104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
   else if(a){
     const near=Math.max(.04,Math.min(1-S.nearDist/radius(),1));
     h+=card('#141d30','')+`<div class="a" style="left:104px;top:1442px;width:136px;height:136px;border-radius:50%;background:#ffc66b;padding:33px">${I(a.icon,70,'#0a0f1c',2.4)}</div>`
@@ -153,7 +153,10 @@ V.settings=()=>{
   const mac=!!window.webkit?.messageHandlers?.claude;
   let h=header('Cài đặt','Cảnh báo và chẩn đoán','shield-check','')
    +(mac?C('Phiên bản '+APP_VERSION,55,330,34,700,'gray'):box('btn mint',55,304,1097,120,I('refresh-cw',48)+'Cập nhật phiên bản (đang '+APP_VERSION+')','','data-act="update"'))
-   +'<div style="position:absolute;left:0;top:150px">'+box('card soft',55,304,1097,464)+C('Cảnh báo tốc độ',96,323,45,800)
+   +box('card soft',55,454,1097,270)+C('Tài xế',96,474,45,800)+C('App gọi tên khi cảnh báo',500,488,30,400,'gray','width:610px;text-align:right')
+   +['anh','chị','bạn'].map((p,i)=>`<button class="a" data-act="pronoun" data-v="${p}" style="left:${96+i*142}px;top:568px;width:130px;height:110px;border-radius:30px;font-size:38px;font-weight:700;${s.pronoun===p?'background:#3ee6c1;color:#06231d':'background:#202d4a;color:#aab6ca'}">${p[0].toUpperCase()+p.slice(1)}</button>`).join('')
+   +`<input type="text" id="dname" class="a" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="Nhập tên" value="${esc(s.name)}" style="left:540px;top:568px;width:570px;height:110px;border:2.5px solid #34466a;border-radius:30px;padding:0 30px;font-size:44px;font-weight:700;background:#121b2e">`
+   +'<div style="position:absolute;left:0;top:450px">'+box('card soft',55,304,1097,464)+C('Cảnh báo tốc độ',96,323,45,800)
    +row('radar',408)+C('Tự giãn khoảng cách',208,408,36,700)+C('Theo tốc độ hiện tại',208,452,30,400,'gray')+sw('auto',416)+ln(503)
    +row('gauge',529)+C('Dung sai vượt tốc',208,528,36,700)+C('Theo biển giới hạn',208,572,30,400,'gray')+box('a',923,529,185,78,`+${s.tol} km/h`,'border:2.5px solid #34466a;border-radius:40px;background:#202d4a;color:#7da0ff;text-align:center;line-height:74px;font-size:32px;font-weight:700','data-act="tol"')+ln(624)
    +row('navigation',652)+C('Lọc theo hướng xe',208,652,36,700)+C('Hạn chế cảnh báo nhầm',208,696,30,400,'gray')+sw('dir',660)
@@ -168,7 +171,7 @@ V.settings=()=>{
    +box('btn',55,2390,1097,115,I('car',48)+'Màn hình Apple CarPlay','','data-act="carplay"')+box('btn',55,2525,1097,115,I('monitor-smartphone',48)+'Màn hình Android Auto','','data-act="androidauto"')+box('btn',55,2660,1097,115,I('route',48)+'Chạy mô phỏng thử cảnh báo','','data-act="sim"')
    +C(`Dữ liệu đường OSM: ${Roads.at?Roads.ways.length+' đoạn, tải ngày '+new Date(Roads.at).toLocaleDateString('vi-VN'):'chưa tải'}<br>Camera OSM ở Việt Nam còn rất ít. Luôn làm theo biển báo thực tế.`,55,2800,30,400,'gold','width:1097px;text-align:center;line-height:1.6')
    +C('Thắng GPS · Cảnh báo tốc độ, viết bởi Thắng',55,2930,34,700,'gray','width:1097px;text-align:center');
-  return [h+'</div>',3350];
+  return [h+'</div>',3650];
 };
 
 let rec=null,heard='';
@@ -318,7 +321,7 @@ function fit(){
   const k=Math.min(innerWidth/2400,innerHeight/1350),l=$('land');l.style.transform=`translate(${(innerWidth-2400*k)/2}px,${(innerHeight-1350*k)/2}px) scale(${k})`;
 }
 function render(){
-  if(document.activeElement&&document.activeElement.id==='q')return;
+  if(['q','dname'].includes(document.activeElement?.id))return;
   const l=$('land');l.style.display=land?'block':'none';
   if(land){l.innerHTML=landHtml();icons();return}
   const [html,h]=V[overlay||tab](),page=$('page'),full=(DEMO?C('<b>9:41</b>',72,38,42,700):'')+html;
@@ -354,12 +357,16 @@ const ACT={
   filter:v=>{filter=v;render()}, import:()=>$('file').click(), export:exportJson,
   wipe:()=>{if(S.points.length&&confirm('Xóa toàn bộ điểm đã lưu? Nên bấm "Xuất JSON" trước.')){S.points=[];S.limit=null;S.near=null;persist();render()}},
   point:v=>{const p=S.points.find(x=>x.id===v);if(p&&confirm(`${label(p)}\n${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}\n\nXóa điểm này?`)){S.points=S.points.filter(x=>x!==p);if(S.near===p)S.near=null;persist();render()}},
+  pronoun:v=>{S.set.pronoun=v;persist();render()},
   toggle:v=>{S.set[v]=!S.set[v];persist();render()}, tol:()=>{S.set.tol={0:3,3:5,5:10,10:0}[S.set.tol]??0;persist();render()},
   test:()=>{S.set.sound=true;speak('Chú ý phía trước 300 mét có camera phạt nguội, giới hạn tốc độ 50 ki lô mét trên giờ');render()}
 };
 document.addEventListener('click',e=>{if(e.target.closest('.map'))return;const b=e.target.closest('#stage [data-act],#land [data-act]');if(b&&ACT[b.dataset.act]&&(!window.Auth||Auth.allow(b.dataset.act)))ACT[b.dataset.act](b.dataset.v)});
 document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const q=e.target.value;e.target.blur();search(q)}});
-document.addEventListener('input',e=>{if(e.target.id==='rate'){S.set.rate=+e.target.value;e.target.style.setProperty('--p',S.set.rate*100+'%');$('rv').textContent=vn(S.set.rate,2);persist()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='dname'&&e.key==='Enter')e.target.blur()});
+document.addEventListener('focusout',e=>{if(e.target.id==='dname')setTimeout(render)});
+document.addEventListener('input',e=>{if(e.target.id==='dname'){S.set.name=e.target.value.replace(/[<>&"']/g,'').slice(0,20);persist()}
+  if(e.target.id==='rate'){S.set.rate=+e.target.value;e.target.style.setProperty('--p',S.set.rate*100+'%');$('rv').textContent=vn(S.set.rate,2);persist()}});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(importText);e.target.value=''});
 addEventListener('resize',()=>{fit();render()});
 

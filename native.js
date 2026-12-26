@@ -45,13 +45,16 @@
     }
   };
   /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
-  let sent='',at=0,shown=false;
+  let sent='',at=0,shown=false,alerted=0;
   window.CAR=()=>{
     if(!S.running){if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
-    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:a?`${a.title} · ${a.d} ${a.u}`:(S.fix?(S.est?'Ước tính theo luật':''):'Đang dò GPS')};
+    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?'Chưa có giới hạn':S.est?'Ước tính theo luật':'Đúng tốc độ'};
     const key=JSON.stringify(state);
-    if(key===sent||(Date.now()-at<1000&&!state.over))return;
-    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',state).catch(()=>{sent=''});
+    /* đang vượt tốc: 15 giây bật thông báo nổi một lần, hiện cả khi Google Maps chiếm hết màn xe */
+    const alert=state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;
+    if(!alert&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
+    if(alert)alerted=Date.now();
+    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert}).catch(()=>{sent=''});
   };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   /* chọn giọng tiếng Việt hay nhất máy đang có (bản Nâng cao nếu đã tải) */

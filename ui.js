@@ -308,11 +308,14 @@ function suggest(text){
   sugTimer=setTimeout(async()=>{
     const seq=++sugSeq,near=S.fix?`&location=${S.lng},${S.lat}`:'';
     try{
-      const r=await(await fetch(`${ARC}suggest?f=json&countryCode=VNM&maxSuggestions=6${near}&text=${encodeURIComponent(text)}`,{signal:AbortSignal.timeout(6000)})).json();
-      if(seq!==sugSeq)return;
-      sugs=r.suggestions||[];
+      const ask=async extra=>(await(await fetch(`${ARC}suggest?f=json&countryCode=VNM&maxSuggestions=5${near}${extra}&text=${encodeURIComponent(text)}`,{signal:AbortSignal.timeout(6000)})).json()).suggestions||[];
+      const [close,all]=await Promise.all([S.fix?ask(`&searchExtent=${S.lng-.7},${S.lat-.7},${S.lng+.7},${S.lat+.7}`):[],ask('')]);
+      if(seq!==sugSeq||!$('q'))return;
+      sugs=[...close,...all.filter(a=>!close.some(c=>c.text===a.text))].slice(0,5);
       let box_=$('sug');
       if(!box_){box_=document.createElement('div');box_.id='sug';$('stage').append(box_)}
+      let y=0;for(let el=$('q');el&&el!==$('stage');el=el.offsetParent)y+=el.offsetTop;
+      box_.style.top=(y-$('scroll').scrollTop+$('q').offsetHeight+44)+'px';
       box_.innerHTML=sugs.length?sugs.map((s,i)=>{const [name,...rest]=s.text.split(', ');return`<button data-act="sug" data-v="${i}">${I('map-pin',48,'#5f6368')}<span><b>${esc(name)}</b><small>${esc(rest.filter(x=>x!=='VNM'&&!/^\d+$/.test(x)).join(', '))}</small></span></button>`}).join(''):'<p>Không thấy địa chỉ phù hợp</p>';
     }catch(e){}
   },300);
@@ -413,6 +416,8 @@ document.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){c
 document.addEventListener('keydown',e=>{if(e.target.id==='dname'&&e.key==='Enter')e.target.blur()});
 document.addEventListener('focusout',e=>{if(e.target.id==='dname')setTimeout(render)});
 document.addEventListener('input',e=>{if(e.target.id==='q')suggest(e.target.value)});
+/* rời ô tìm (bấm xong trên bàn phím) thì đóng gợi ý; chờ một chút để còn kịp chạm vào gợi ý */
+document.addEventListener('focusout',e=>{if(e.target.id==='q')setTimeout(()=>{if(document.activeElement?.id!=='q')hideSug()},500)});
 document.addEventListener('input',e=>{if(e.target.id==='dname'){S.set.name=e.target.value.replace(/[<>&"']/g,'').slice(0,20);persist()}
   if(e.target.id==='rate'){S.set.rate=+e.target.value;e.target.style.setProperty('--p',S.set.rate*100+'%');$('rv').textContent=vn(S.set.rate,2);persist()}});
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f)f.text().then(importText);e.target.value=''});

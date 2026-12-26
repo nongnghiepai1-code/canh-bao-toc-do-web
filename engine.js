@@ -22,10 +22,18 @@ function beep(urgent){if(!S.set.sound||window.nativeSpeak)return; /* trên app: 
 /* xưng hô theo tên tài xế đặt trong Cài đặt */
 const driver=()=>{const n=(S.set.name||'').trim();return n?`${S.set.pronoun} ${n}`:''};
 const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};
+/* lời nhắc ngắn, nhẹ nhàng, gọi tên tài xế */
 function personal(text){
-  const d=driver();if(!d)return text;
-  if(text.startsWith('Cảnh báo vượt tốc độ'))return text.replace('Cảnh báo vượt tốc độ',`Cảnh báo ${d} vượt quá tốc độ`);
-  if(/^(Chú ý|Sắp )/.test(text))return `${Driver()} ${text[0].toLowerCase()}${text.slice(1)}`;
+  const d=driver(),you=d?S.set.pronoun:'bạn',hey=d?`${Driver()} ơi, `:'';
+  let m;
+  if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi nghen, ${you} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
+  if(m=text.match(/^Chú ý phía trước (\d+) mét có camera/))return`${hey}còn ${m[1]} mét nữa có camera đó nghen, mình chạy chậm chậm thôi nè.`;
+  if(text==='Chú ý camera ngay phía trước')return`${hey}camera ngay trước mặt rồi đó nghen.`;
+  if(m=text.match(/^Chú ý biển báo tốc độ (\d+)/))return`${hey}sắp tới khúc giới hạn ${m[1]} đó nghen.`;
+  if(m=text.match(/^Sắp vào khu dân cư, tốc độ tối đa (\d+)/))return`${hey}sắp vô khu dân cư rồi, mình chạy ${m[1]} thôi nghen.`;
+  if(m=text.match(/^Bắt đầu dẫn đường đến (.+)/))return`Dạ, mình đi ${m[1]} nghen ${you}.`;
+  if(!d)return text;
+  if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1)+' nghen.';
   return text.replace(/^Bạn /,Driver()+' ');
 }
 function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
@@ -64,7 +72,7 @@ function onFix(f){
   }
   followRoad();
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
-  if(S.over&&now-lastOver>6500){lastOver=now;speak(`Cảnh báo vượt tốc độ. ${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit} ki lô mét trên giờ`,true)}
+  if(S.over&&now-lastOver>8000){lastOver=now;speak(`Cảnh báo vượt tốc độ. ${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit} ki lô mét trên giờ`,true)}
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
   if(S.set.slope&&S.alt!=null){if(!altRef)altRef={lat:S.lat,lng:S.lng,alt:S.alt};else{const h=dist(altRef,S);if(h>=120){if((altRef.alt-S.alt)/h>=.08&&S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}altRef={lat:S.lat,lng:S.lng,alt:S.alt}}}}
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}

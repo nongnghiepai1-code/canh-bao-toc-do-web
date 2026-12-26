@@ -47,7 +47,7 @@ V.drive=()=>{
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
    +estSign(sign(453,1045,300,S.limit,130))
    +'<button class="a" data-act="fixlimit" aria-label="Sửa giới hạn tốc độ" style="left:453px;top:1045px;width:300px;height:300px;border:0;border-radius:50%;background:transparent"></button>'
-   +(window.FUEL?FUEL.corner():'');
+   +(window.FUEL?FUEL.corner():'')+(window.GOLD?GOLD.corner():'');
   const card=(bg,html)=>box('a',52,1390,1102,300,html,`background:${bg};border-radius:72px`);
   if(over)h+=card('#ff4d55','')+C(driver()?esc(Driver())+', giảm tốc!':'Giảm tốc độ',52,1442,driver()?76:104,800,'','width:1102px;text-align:center;color:#2a0a0e')+C(`Vượt ${S.speed-S.limit} km/h${S.est?' (ước tính)':''}`,52,1592,50,700,'','width:1102px;text-align:center;color:#2a0a0e');
   else if(a){

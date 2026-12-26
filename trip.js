@@ -147,6 +147,53 @@
   function briefSheet(){
     const box=sheet('Bản tin trước khi đi',input('tk-to','Đi đâu?','')+btn('Xem bản tin','go'),()=>{const v=box.querySelector('#tk-to').value.trim();if(v){box.remove();brief(v)}});
   }
+  /* ================= 5.9: mưa, sương mù phía trước (xem 10, 20, 30 cây số) ================= */
+  const AHEAD=[10,20,30];
+  /* đang dẫn đường thì theo đúng tuyến, không thì theo hướng xe đang chạy */
+  function points(){
+    if(navi?.line?.length>1){
+      let near=0,best=Infinity;navi.line.forEach((p,i)=>{const d=dist(S,at(p));if(d<best){best=d;near=i}});
+      if(best<1500){
+        const line=navi.line.slice(near);if(line.length<2)return[];
+        const km=along(line);
+        return AHEAD.filter(d=>d<=km.at(-1)).map(d=>({km:d,p:line[km.findIndex(x=>x>=d)]}));
+      }
+    }
+    if(S.heading==null)return[];
+    return AHEAD.map(d=>({km:d,p:[S.lat+d*1000*Math.cos(S.heading*R)/111320,S.lng+d*1000*Math.sin(S.heading*R)/(111320*Math.cos(S.lat*R))]}));
+  }
+  /* 0 tạnh, 1 mưa nhỏ, 2 mưa to hoặc giông */
+  const rainLevel=c=>[65,67,82,95,96,99].includes(c.weather_code)||c.precipitation>=1.5?2:[61,63,66,80,81].includes(c.weather_code)||c.precipitation>=.3?1:0;
+  const foggy=c=>[45,48].includes(c.weather_code)||(c.visibility!=null&&c.visibility<1000);
+  const told={};
+  function judge(here,ahead,now=Date.now()){
+    const fresh=k=>now-(told[k]||0)>30*60000;
+    const fog=ahead.find(x=>foggy(x.c));
+    if(fog&&!foggy(here)&&fresh('fog')){told.fog=now;return`Phía trước khoảng ${fog.km} cây số có thể có sương mù, mình bật đèn và chạy chậm`}
+    const worst=Math.max(0,...ahead.map(x=>rainLevel(x.c))),mine=rainLevel(here);
+    if(worst>mine&&fresh('rain'+worst)){
+      told['rain'+worst]=now;if(worst===2)told.rain1=now;
+      const x=ahead.find(x=>rainLevel(x.c)===worst);
+      return worst===2?`Phía trước khoảng ${x.km} cây số đang mưa to, đường trơn, mình giảm tốc`:`Phía trước khoảng ${x.km} cây số có mưa, mình chạy cẩn thận`;
+    }
+    return null;
+  }
+  let skyAt=0,skyFrom=null;
+  async function watchSky(){
+    if(S.set.sky===false||!S.running||S.sim||!S.fix||S.speed<25)return;
+    const now=Date.now();
+    if(now-skyAt<120000||(now-skyAt<8*60000&&skyFrom&&dist(S,skyFrom)<8000))return;
+    const pts=points();if(!pts.length)return;
+    skyAt=now;skyFrom={lat:S.lat,lng:S.lng};
+    const all=[[S.lat,S.lng],...pts.map(x=>x.p)];
+    try{
+      const j=await get(`https://api.open-meteo.com/v1/forecast?latitude=${all.map(p=>p[0].toFixed(2)).join(',')}&longitude=${all.map(p=>p[1].toFixed(2)).join(',')}&current=weather_code,precipitation,visibility`);
+      const text=judge(j[0].current,pts.map((x,i)=>({km:x.km,c:j[i+1].current})));
+      if(text){speak(text);toast(text)}
+    }catch(e){skyAt=now-6*60000} /* mất mạng: vài phút sau hỏi lại */
+  }
+  setInterval(watchSky,20000);
+
   /* bấm dẫn đường thì bản tin cũ đọc xong, thêm phần dốc và chốt */
   const base=window.BRIEF;
   if(base)window.BRIEF=async name=>{await base(name);if(navi){const t=await extras(navi.line);speak(t.trim())}};
@@ -154,5 +201,5 @@
   setInterval(()=>{collect();backup()},60000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){collect();backup()}});
   setTimeout(()=>{collect();backup()},8000);
-  window.TRIP={brief:briefSheet,book,backup:backupSheet,descents,extras,restore,snapshot,collect};
+  window.TRIP={judge,points,watchSky,brief:briefSheet,book,backup:backupSheet,descents,extras,restore,snapshot,collect};
 })();

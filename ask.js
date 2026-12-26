@@ -8,7 +8,7 @@
   const side=p=>{if(S.heading==null)return'';const d=(bearing(S,p)-S.heading+360)%360;return d<45||d>315?' phía trước':d<135?' bên phải':d>225?' bên trái':' phía sau'};
   let place=null; /* chỗ vừa nhắc tới, để nói "đi đến đó" */
 
-  const POI=[[/xăng|đổ dầu|cây dầu/,'["amenity"="fuel"]','cây xăng','Gas Station'],[/cà phê|cafe/,'["amenity"="cafe"]','quán cà phê','Coffee Shop'],[/quán (ăn|cơm|phở|nhậu)|ăn (cơm|sáng|trưa|tối) ở|nhà hàng|chỗ ăn/,'["amenity"~"^(restaurant|fast_food)$"]','quán ăn','Food'],
+  const POI=[[/xăng|đổ dầu|cây dầu/,'["amenity"="fuel"]','cây xăng','Gas Station'],[/cà phê|cafe/,'["amenity"="cafe"]','quán cà phê','Coffee Shop'],[/quán (ăn|cơm|phở|nhậu)|ăn (cơm|sáng|trưa|tối) ở|nhà hàng|chỗ ăn/,'["amenity"~"^(restaurant|fast_food)$"]','quán ăn','Vietnamese Food'],
     [/bệnh viện|trạm y tế|cấp cứu/,'["amenity"~"^(hospital|clinic)$"]','cơ sở y tế','Hospital,Medical Clinic'],[/sửa xe|gara|ga ra|vá (xe|lốp|vỏ)/,'["shop"~"^(car_repair|tyres)$"]','chỗ sửa xe','Auto Maintenance'],[/nhà nghỉ|khách sạn|chỗ ngủ/,'["tourism"~"^(hotel|motel|guest_house)$"]','chỗ nghỉ','Hotel'],
     [/atm|rút tiền|cây rút/,'["amenity"="atm"]','cây ATM','ATM'],[/công an|đồn/,'["amenity"="police"]','trụ sở công an','Police Station'],[/vệ sinh|toilet/,'["amenity"="toilets"]','nhà vệ sinh','Public Restroom']];
   /* chưa bật GPS thì tự bật và chờ có sóng, khỏi bắt người lái bấm rồi hỏi lại */
@@ -19,8 +19,23 @@
     return S.fix;
   }
   /* hai nguồn: ArcGIS (nhanh, nhiều điểm) rồi tới OpenStreetMap */
+  /* hỏi đúng món: "ăn phở ở đâu", "thèm bún bò" */
+  const DISH=/(?:ăn|quán|tiệm|thèm|bán)\s+(phở|bún bò|bún chả|bún riêu|bún|cơm tấm|cơm gà|hủ tiếu|mì quảng|bánh mì|bánh xèo|bánh canh|lẩu|cháo|chè|nem nướng|ốc|đồ chay|hải sản|gà nướng|thịt dê)(?= |$)/;
+  async function dishes(dish){
+    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại nghen.';
+    const within=l=>l.filter(p=>p.name.toLowerCase().includes(dish.replace('đồ ',''))&&dist(S,p)<20000).sort((a,b)=>dist(S,a)-dist(S,b));
+    let list=[];
+    for(const source of [()=>arc('Vietnamese Food'),()=>osm(`["amenity"~"^(restaurant|fast_food|cafe)$"]["name"~"${dish.replace('đồ ','')}",i]`)]){
+      try{list=within(await source())}catch(e){}
+      if(list.length)break;
+    }
+    if(!list.length){const any=await nearby(POI[2]);return`Em chưa thấy quán nào ghi tên ${dish} quanh đây. ${any}`}
+    const p=list[0];
+    place={to:{lat:p.lat,lng:p.lng},name:p.name};
+    return`Quán ${dish} gần nhất là ${p.name}, cách ${far(dist(S,p))}${side(p)}. Muốn tới thì nói: đi đến đó.`;
+  }
   async function arc(cat){
-    const j=await get(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&category=${encodeURIComponent(cat)}&location=${S.lng},${S.lat}&maxLocations=20&outFields=PlaceName`);
+    const j=await get(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&category=${encodeURIComponent(cat)}&location=${S.lng},${S.lat}&maxLocations=50&outFields=PlaceName`);
     return(j.candidates||[]).map(c=>({lat:c.location.y,lng:c.location.x,name:c.attributes?.PlaceName||c.address.split(',')[0]}));
   }
   async function osm(tag){
@@ -111,6 +126,8 @@
     if(/phạt/.test(t)&&/tốc độ|quá|vượt/.test(t)&&!/camera|nguội/.test(t))return FINE;
     if(/thời tiết|trời.*(mưa|nắng)|có mưa|nhiệt độ|mấy độ|sương mù/.test(t))return weather(t);
     if(/(mình|anh|chị|tôi|đang|đây)( đang)? ở (đâu|chỗ nào)( đây| vậy| rồi)?$|^(đang )?ở đâu( đây| vậy)?$|đây là (đâu|đường)|đường (gì|nào|tên)|xã nào|phường nào|huyện nào|tỉnh nào/.test(t)&&!/xăng|quán|viện|gara|atm/.test(t))return where();
+    const dish=t.match(DISH);
+    if(dish&&/gần|quanh|ở đâu|chỗ nào|tìm|kiếm|đâu|thèm|muốn|đói|quán|tiệm/.test(t))return dishes(dish[1]);
     const poi=/gần|quanh|ở đâu|chỗ nào|tìm|kiếm|đâu có/.test(t)&&POI.find(([r])=>r.test(t));
     if(poi)return nearby(poi);
     if(/làm được gì|giúp (được )?gì|biết (làm )?gì|hỏi (được )?gì/.test(t))return'Em trả lời được thời tiết, đang ở đường nào, cây xăng, quán ăn, chỗ sửa xe gần nhất, đi đâu bao xa, mức phạt tốc độ, giới hạn, camera và sổ xe. Nói đi đến đâu là em dẫn đường. Thấy camera thì nói: chỗ này có camera.';

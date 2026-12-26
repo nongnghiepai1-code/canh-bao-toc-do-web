@@ -128,6 +128,13 @@
   ACT.gkeydel=()=>{gkey='';save(GKEY,'');toast('Đã gỡ khoá Gemini.');render()};
   document.addEventListener('change',e=>{if(e.target.id!=='ai-key')return;const v=e.target.value.trim();e.target.blur();if(v.length<20)return toast('Khoá này ngắn quá, chép lại cho đủ nghen.');gkey=v;save(GKEY,v);gstate='';toast('Đã gắn khoá Gemini.');render()});
 
+  /* nói rõ bộ não nào đang chạy, khỏi thắc mắc vì sao có câu không trả lời được */
+  const plain=V.voice;
+  V.voice=()=>{
+    const [h,height]=plain(),ai=ASK.ai();
+    const text=gkey?'Bộ não: Gemini':ai==='ok'?'Bộ não: AI trên iPhone':ai?'Chưa có bộ não AI: câu khó sẽ không trả lời được':'';
+    return[h+(text?C(text,0,270,34,700,gkey||ai==='ok'?'green':'gold','width:1206px;text-align:center'):''),height];
+  };
   const next=TALK.hear;
   TALK.hear=q=>{
     const t=q.toLowerCase().trim().replace(/[?.!]+$/,'');

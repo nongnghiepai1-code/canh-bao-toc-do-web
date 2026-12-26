@@ -61,13 +61,35 @@
     const c=(await get(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=VNM${near}&singleLine=${encodeURIComponent(name)}`)).candidates[0];
     return c&&{to:{lat:c.location.y,lng:c.location.x},name:c.address.split(',')[0]};
   }
-  async function distance(name){
-    if(!S.fix)return'Bật GPS rồi em mới tính được từ chỗ mình tới đó.';
-    const p=await find(name);if(!p)return`Em không tìm ra ${name} trên bản đồ.`;
+  async function distance(name,from){
+    const here=!from||/^(đây|chỗ (này|mình|anh|tôi)|nhà mình)$/.test(from);
+    if(here&&!S.fix)return'Bật GPS rồi em mới tính được từ chỗ mình tới đó.';
+    const [a,p]=await Promise.all([here?{to:{lat:S.lat,lng:S.lng}}:find(from),find(name)]);
+    if(!p)return`Em không tìm ra ${name} trên bản đồ.`;
+    if(!a)return`Em không tìm ra ${from} trên bản đồ.`;
     place=p;
-    const r=(await get(`https://router.project-osrm.org/route/v1/driving/${S.lng},${S.lat};${p.to.lng},${p.to.lat}?overview=false`)).routes[0];
+    const r=(await get(`https://router.project-osrm.org/route/v1/driving/${a.to.lng},${a.to.lat};${p.to.lng},${p.to.lat}?overview=false`)).routes[0];
     const min=Math.round(r.duration/60);
-    return`Tới ${p.name} khoảng ${vn(r.distance/1000,0)} cây số, chạy chừng ${min>=60?Math.floor(min/60)+' giờ ':''}${min%60} phút. Muốn đi thì nói: đi đến đó.`;
+    return`${here?'Tới ':'Từ '+a.name+' tới '}${p.name} khoảng ${vn(r.distance/1000,0)} cây số, chạy chừng ${min>=60?Math.floor(min/60)+' giờ ':''}${min%60} phút.${here?' Muốn đi thì nói: đi đến đó.':''}`;
+  }
+  /* "từ A lên B bao nhiêu km", "B cách đây bao xa", "đi B mất bao lâu" */
+  const HOW='(?:bao xa|xa không|bao nhiêu (?:cây số|cây|km|ki lô mét|kilomet|tiếng|giờ)|mấy (?:cây số|cây|km|ki lô mét|tiếng|giờ)|bao lâu|mất bao)';
+  const GO='(?:đến|tới|lên|xuống|về|ra|vào|qua|sang|đi)';
+  function route(t){
+    let m;
+    if(m=t.match(new RegExp(`^(?:đi )?từ (.+?) ${GO} (.+?) (?:là |thì |còn |mất |hết |khoảng |cách )*${HOW}`)))return distance(m[2],m[1]);
+    if(m=t.match(new RegExp(`^(.+?) cách (.+?) ${HOW}`)))return distance(m[1],m[2]);
+    if(m=t.match(new RegExp(`(?:^| )${GO} (.+?) (?:là |thì |còn |mất |hết |khoảng |cách đây )*${HOW}`)))return distance(m[1]);
+    if(m=t.match(new RegExp(`${HOW} (?:nữa )?(?:thì |là )?(?:tới|đến) (.+)$`)))return distance(m[1]);
+  }
+  /* lịch âm: tính ngay trên máy */
+  function lunar(t){
+    if(!/âm lịch|lịch âm|ngày âm|mùng mấy|rằm|còn .* tết/.test(t))return;
+    const part=d=>Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-chinese',{day:'numeric',month:'numeric'}).formatToParts(d).map(p=>[p.type,p.value]));
+    const now=new Date(),d=new Date(now.getTime()+(/mai/.test(t)?864e5:0));
+    if(/tết/.test(t)){for(let i=1;i<400;i++){const x=part(new Date(now.getTime()+i*864e5));if(x.month==='1'&&x.day==='1')return`Còn ${i} ngày nữa là tới Tết ${me()} ơi.`}}
+    const x=part(d);
+    return`${/mai/.test(t)?'Ngày mai':'Hôm nay'} là ${+x.day<=10?'mùng':'ngày'} ${x.day} tháng ${x.month.replace(/\D+/,' nhuận')} âm lịch.`;
   }
   async function drive(name){
     if(!S.fix)return'Bật GPS trước đã, em mới dẫn đường được.';
@@ -83,10 +105,12 @@
   function facts(t){
     let m;
     if(m=t.match(/^(?:em |cho )?(?:(?:chỉ|dẫn) đường|đi|chạy)(?: (?:đến|tới))+ (.+)$/)||t.match(/^(?:chỉ|dẫn) đường (?:về |đi )?(.+)$/))return drive(m[1]);
-    if(m=t.match(/(?:đến|tới) (.+?) (?:còn )?(?:bao xa|bao nhiêu (?:cây|km|ki lô mét)|mấy (?:cây|km|tiếng)|bao lâu)/)||t.match(/(?:bao xa|bao lâu|mấy cây).*(?:đến|tới) (.+)$/))return distance(m[1]);
+    const am=lunar(t);if(am)return am;
+    if(!/chuyến này|đi được|chạy được|đã chạy/.test(t)){const r=route(t);if(r)return r}
+    if(/giá (xăng|dầu|vàng|cà phê|tiêu|sầu riêng)|tỷ giá|xổ số|tin tức|thời sự|bóng đá/.test(t)&&!localStorage.getItem('thang_gemini_v1'))return'Tin mới và giá cả hôm nay em không xem được, em không muốn đoán bừa.';
     if(/phạt/.test(t)&&/tốc độ|quá|vượt/.test(t)&&!/camera|nguội/.test(t))return FINE;
     if(/thời tiết|trời.*(mưa|nắng)|có mưa|nhiệt độ|mấy độ|sương mù/.test(t))return weather(t);
-    if(/(đang )?ở đâu( đây| vậy)?$|đây là (đâu|đường)|đường (gì|nào|tên)|xã nào|phường nào|huyện nào|tỉnh nào/.test(t)&&!/xăng|quán|viện|gara|atm/.test(t))return where();
+    if(/(mình|anh|chị|tôi|đang|đây)( đang)? ở (đâu|chỗ nào)( đây| vậy| rồi)?$|^(đang )?ở đâu( đây| vậy)?$|đây là (đâu|đường)|đường (gì|nào|tên)|xã nào|phường nào|huyện nào|tỉnh nào/.test(t)&&!/xăng|quán|viện|gara|atm/.test(t))return where();
     const poi=/gần|quanh|ở đâu|chỗ nào|tìm|kiếm|đâu có/.test(t)&&POI.find(([r])=>r.test(t));
     if(poi)return nearby(poi);
     if(/làm được gì|giúp (được )?gì|biết (làm )?gì|hỏi (được )?gì/.test(t))return'Em trả lời được thời tiết, đang ở đường nào, cây xăng, quán ăn, chỗ sửa xe gần nhất, đi đâu bao xa, mức phạt tốc độ, giới hạn, camera và sổ xe. Nói đi đến đâu là em dẫn đường. Thấy camera thì nói: chỗ này có camera.';
@@ -104,11 +128,13 @@
     return text;
   }
   async function wiki(q){
-    const m=q.match(/^(.+?) (?:là gì|là ai|là cái gì|ở đâu|là con gì|là cây gì)/i)||q.match(/(?:biết gì về|kể về|nói về) (.+)$/i);
-    if(!m)return null;
-    const j=await get(`https://vi.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(m[1])}&prop=extracts&exintro=1&explaintext=1&exsentences=2`);
-    const p=Object.values(j.query?.pages||{})[0];
-    return p?.extract?`Theo Wikipedia: ${p.extract.replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').trim()}`:null;
+    const t=q.toLowerCase().replace(/[?.!,]/g,'');
+    const subject=t.replace(/(là (gì|ai|cái gì|con gì|cây gì)|ở (đâu|tỉnh nào|nước nào)|là bao nhiêu|bao nhiêu|như thế nào|thế nào|ra sao|có gì (hay|đặc biệt|chơi)|biết gì về|kể (cho .{2,6} nghe )?về|nói về|cho (anh|chị|tôi|mình) (biết|hỏi)|hỏi em|em ơi|vậy|nghen|hả)/g,' ').replace(/\s+/g,' ').trim();
+    if(subject.length<3)return null;
+    const j=await get(`https://vi.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=5&gsrsearch=${encodeURIComponent(subject)}&prop=extracts&exintro=1&explaintext=1&exsentences=2&exlimit=5`);
+    const pages=Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
+    const p=pages.find(x=>x.extract&&t.includes(x.title.toLowerCase().replace(/ \(.*\)$/,'')));
+    return p?`Theo Wikipedia: ${p.extract.replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').trim()}`:null;
   }
   async function unknown(q){
     let why='';
@@ -116,5 +142,8 @@
     try{const w=await wiki(q);if(w)return w}catch(e){}
     return`Câu này em chưa trả lời được. ${why||'Hỏi em thời tiết, đường đi, cây xăng, quán ăn, mức phạt thì em biết.'}`;
   }
-  window.ASK={facts,unknown};
+  let ai='';
+  const check=()=>call('aiStatus').then(r=>{ai=r.status}).catch(()=>{});
+  check();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+  window.ASK={facts,unknown,ai:()=>ai,why:()=>WHY[ai]||''};
 })();

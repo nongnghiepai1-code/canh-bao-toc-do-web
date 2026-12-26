@@ -62,7 +62,7 @@
     if(/tốc độ|chạy (bao nhiêu|nhanh)/.test(t))return S.fix?`${y} đang chạy ${S.speed} ki lô mét trên giờ.`:'Em đang chờ GPS, chưa biết tốc độ.';
     if(/mấy giờ|giờ rồi/.test(t)){const d=new Date();return`Bây giờ là ${d.getHours()} giờ ${d.getMinutes()} phút đó ${y}.`}
     if(/ngày (mấy|bao nhiêu)|thứ mấy/.test(t))return`Hôm nay là ${new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long'})}.`;
-    if(/bao xa|bao nhiêu cây|đi được|chạy được|bao lâu/.test(t))return trip?`Chuyến này mình đi được ${vn(trip.km)} cây số, ${Math.round((Date.now()-trip.start)/60000)} phút rồi.`:'Mình chưa bắt đầu chuyến nào hết.';
+    if(/đi được|chạy được|đã chạy|chuyến này/.test(t))return trip?`Chuyến này mình đi được ${vn(trip.km)} cây số, ${Math.round((Date.now()-trip.start)/60000)} phút rồi.`:'Mình chưa bắt đầu chuyến nào hết.';
     if(/buồn ngủ|mệt|oải/.test(t))return`Vậy là phải nghỉ liền đó ${y}. Tấp chỗ an toàn, ngủ mười lăm phút rồi đi tiếp, em chờ.`;
     if(/đói|khát/.test(t))return`Ghé quán ăn miếng, uống nước đi ${y}. Có thực mới vực được vô lăng.`;
     if(/buồn|chán|cô đơn/.test(t))return'Có em đây nè. Mở bài nhạc vui lên, hoặc gọi về nhà lúc mình dừng xe nghen.';

@@ -85,7 +85,7 @@
     if(out)log.push({role:'user',content:q},{role:'assistant',content:out});
     return out||null;
   }
-  const say=text=>{const on=S.set.sound;S.set.sound=true;speak(text);S.set.sound=on};
+  const say=text=>{const on=S.set.sound;S.set.sound=true;const done=speak(text);S.set.sound=on;return done};
   async function hear(q){
     const t=q.toLowerCase();heard=q.charAt(0).toUpperCase()+q.slice(1);
     /* lệnh lưu điểm như trước */
@@ -101,9 +101,11 @@
       out=out||local(q)||await ASK.unknown(q);
     }
     toast(out);
-    say(out);
+    const done=say(out);
     /* đợi đọc xong rồi nghe tiếp; không hỏi nữa thì tự tắt */
-    setTimeout(()=>{if(overlay==='voice'&&!rec)listen()},1500+out.length*75);
+    const again=()=>{if(overlay==='voice'&&!rec)listen()};
+    /* chờ đọc hết câu mới mở micro lại; không biết lúc nào hết thì ước theo độ dài */
+    done?.then?done.then(()=>setTimeout(again,500)):setTimeout(again,2500+out.length*90);
   }
   window.TALK={hear,local};
 })();

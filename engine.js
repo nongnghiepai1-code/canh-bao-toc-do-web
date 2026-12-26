@@ -36,7 +36,7 @@ function personal(text){
   if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1)+' nghen.';
   return text.replace(/^Bạn /,Driver()+' ');
 }
-function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate);if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return nativeSpeak(text,.5+S.set.rate,urgent);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
 
 function addPoint(type,value,lat,lng,heading){
   const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};

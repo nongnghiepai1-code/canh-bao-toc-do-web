@@ -97,7 +97,7 @@
   const WHY={off:'Muốn em trả lời được câu gì cũng được thì Sếp bật Apple Intelligence trong Cài đặt của iPhone.',loading:'AI trên máy đang tải, lát nữa hỏi lại em nghen.',device:'Máy này không chạy được AI của Apple.',old:'Cập nhật iOS mới thì em mới dùng được AI trên máy.',lang:'AI trên máy chưa hiểu tiếng Việt, cập nhật iOS mới nghen.'};
   const log=[];
   async function device(q){
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Xưng em, gọi người lái là "${driver()||'bạn'}". Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Xưng em, gọi người lái là "${driver()||'bạn'}". Điều người lái đã dặn: ${(window.NOTES?.()||[]).slice(-10).join('; ')||'không có'}. Bây giờ là ${new Date().toLocaleString('vi-VN')}. Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
     const past=log.slice(-4).map(x=>`Hỏi: ${x[0]}\nĐáp: ${x[1]}`).join('\n');
     const {text}=await call('ai',{system,prompt:(past?past+'\n':'')+'Hỏi: '+q});
     if(text)log.push([q,text]);

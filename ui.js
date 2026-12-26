@@ -181,7 +181,7 @@ V.settings=()=>{
    +box('card',55,1731,1097,544)+C('GPS & dữ liệu',96,1756,45,800)+C(`<span class="dot"></span>${S.fix?'Khả dụng':'Chưa có tín hiệu'}`,828,1767,32,700,S.fix?'green':'gray');
   [['Sai số',S.acc!=null?`±${Math.round(S.acc)} m`:'--'],['Độ cao',S.alt!=null?`${Math.round(S.alt)} m`:'--'],['Hướng',S.heading!=null?`${Math.round(S.heading)}°`:'--'],['Điểm lưu',total]].forEach(([n,v],i)=>h+=box('a',93+i*257.6,1847,242,181,`<div class="gray" style="font-size:30px;margin-top:22px">${n}</div><div class="num cyan" style="font-size:46px;font-weight:800;margin-top:30px">${v}</div>`,'border:2.5px solid #33475c;border-radius:30px;background:#202c3d;text-align:center'));
   h+=C('Tọa độ',96,2075,32,400,'gray')+T(500,2075,`<b>${S.fix?S.lat.toFixed(5)+', '+S.lng.toFixed(5):'--'}</b>`,'width:608px;text-align:right;font-size:32px')+ln(2139)+C('Nguồn dữ liệu',96,2171,32,400,'gray')+C(`Tự lưu ${c[0]} · OSM ${c[1]} · Nhập ${c[2]}`,400,2171,32,700,'','width:708px;text-align:right')
-   +box('btn',55,2390,1097,115,I('car',48)+'Màn hình Apple CarPlay','','data-act="carplay"')+box('btn',55,2525,1097,115,I('monitor-smartphone',48)+'Màn hình Android Auto','','data-act="androidauto"')+box('btn',55,2660,1097,115,I('route',48)+'Chạy mô phỏng thử cảnh báo','','data-act="sim"')
+   +box('btn',55,2390,1097,115,I('car',48)+'Xem mẫu màn CarPlay','','data-act="carplay"')+box('btn',55,2525,1097,115,I('monitor-smartphone',48)+'Xem mẫu màn Android Auto','','data-act="androidauto"')+box('btn',55,2660,1097,115,I('route',48)+'Chạy mô phỏng thử cảnh báo','','data-act="sim"')
    +C(`Dữ liệu đường OSM: ${Roads.at?Roads.ways.length+' đoạn, tải ngày '+new Date(Roads.at).toLocaleDateString('vi-VN'):'chưa tải'}<br>Camera OSM ở Việt Nam còn rất ít. Luôn làm theo biển báo thực tế.`,55,2800,30,400,'gold','width:1097px;text-align:center;line-height:1.6')
    +C('Thắng GPS · Cảnh báo tốc độ, viết bởi Thắng',55,2930,34,700,'gray','width:1097px;text-align:center');
   return [h+'</div>',4210];
@@ -225,7 +225,7 @@ function listen(){
 
 /* ---------- màn ngang: HUD / CarPlay / Android Auto (2400×1350) ---------- */
 let land=null,mirror=true;
-const head=(t,sub,ok)=>`<div class="ic" data-act="landclose" style="left:69px;top:51px;width:128px;height:128px">${I('gauge',96,'#3ee6c1',2.4)}</div>`+C(t,230,55,60,800)+C(sub,232,134,26,400,'gray')+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${ok}`,2000,93,23,700,S.fix?'green':'gray');
+const head=(t,sub,ok)=>`<div class="ic" data-act="landclose" style="left:69px;top:51px;width:128px;height:128px">${I('x',96,'#3ee6c1',2.4)}</div>`+C(t,230,55,60,800)+C(sub,232,134,26,400,'gray')+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${ok}`,2000,93,23,700,S.fix?'green':'gray');
 function landHtml(){
   const a=alertInfo(),gps=S.fix?'GPS đang chạy':'GPS đang tắt';
   if(land==='hud'){
@@ -244,7 +244,7 @@ function landHtml(){
      +box('btn',69,1185,300,104,I('x',40)+'Thoát','font-size:26px','data-act="landclose"');
   }
   const cp=land==='carplay',[st,sc,si]=status();
-  let h=head(cp?'Cảnh báo tốc độ Pro':'Cảnh báo tốc độ Auto',`${cp?'Apple CarPlay':'Android Auto'} · Giao diện ý tưởng`,gps)+box('card',69,225,1036,862,'','border-width:2px;border-radius:52px')
+  let h=head(cp?'Cảnh báo tốc độ Pro':'Cảnh báo tốc độ Auto',`Mẫu ${cp?'Apple CarPlay':'Android Auto'} · chỉ xem trên điện thoại, không hiện lên xe`,gps)+box('card',69,225,1036,862,'','border-width:2px;border-radius:52px')
    +`<svg class="a" style="left:0;top:0" width="2400" height="1100">${gauge(588,644,320,42,S.speed,'g2')}</svg>`+C(`<span class="dot" style="width:16px;height:16px;margin-right:14px"></span>${S.fix?'GPS hoạt động':'GPS đang tắt'}`,116,273,23,700,S.fix?'green':'gray')
    +C('TỐC ĐỘ GPS',288,494,27,700,'gray','width:600px;text-align:center')+T(288,510,`<b>${S.speed}</b>`,'width:600px;text-align:center;font-size:262px;line-height:274px;letter-spacing:-4px')+C('km/h',288,760,54,400,'gray num','width:600px;text-align:center')
    +`<div class="line" style="left:116px;top:937px;width:942px;background:#2e4a60"></div>`+T(116,978,I(si,54,sc))+C(st,196,980,42,700,'',`color:${sc}`)
@@ -371,6 +371,8 @@ function fit(){
 function render(){
   if(/^(q|dname|car-)/.test(document.activeElement?.id||''))return;
   const l=$('land');l.style.display=land?'block':'none';
+  /* màn ngang phủ cả máy: ẩn trang phía sau để không chồng chữ, không bấm nhầm */
+  $('stage').style.visibility=$('fab').style.visibility=land?'hidden':'';
   if(land){l.innerHTML=landHtml();icons();return}
   const [html,h]=V[overlay||tab](),page=$('page'),full=(DEMO?C('<b>9:41</b>',72,38,42,700):'')+html;
   /* không vẽ lại khi nội dung không đổi: mượt hơn, đỡ tốn pin */

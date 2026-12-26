@@ -182,7 +182,7 @@
   function menu(){
     const n=todo.filter(t=>!fixes[t.k]).length;
     sheet('Học đường và chia sẻ',
-      btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
+      btn('Kẹt xe phía trước','jam','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
@@ -190,7 +190,7 @@
       +btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)+btn('Sao lưu và khôi phục','backup','',full)
       +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
       (a,v,box)=>{
-        if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
         else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}

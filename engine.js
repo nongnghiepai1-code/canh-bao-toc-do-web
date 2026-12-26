@@ -96,6 +96,7 @@ addEventListener('pagehide',()=>{if(S.trip&&!S.sim&&S.trip.km>.05){const t={...S
 function startGps(){
   if(!window.isSecureContext||!navigator.geolocation)return toast('GPS chỉ chạy khi mở qua link HTTPS (hoặc localhost) trên trình duyệt có định vị.');
   begin();beep(false);toast('Đang dò sóng GPS...');
+  window.CAR&&CAR(); /* đưa thẻ lên màn xe ngay khi còn đang mở app, chưa cần có sóng */
   S.watch=navigator.geolocation.watchPosition(({coords:c,timestamp})=>{if(c.accuracy>60){S.acc=c.accuracy;return}onFix(fromGps(c,timestamp))},
     e=>{if(e.code===1){stop();toast('Trình duyệt đang chặn quyền Vị trí. Hãy cho phép rồi bật GPS lại.')}else toast('Chưa bắt được sóng GPS, đang thử tiếp...')},{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
   render();

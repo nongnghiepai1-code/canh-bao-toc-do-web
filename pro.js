@@ -75,12 +75,20 @@ const PRO=(()=>{
     }catch(e){toast('Chưa tải trước được dữ liệu tuyến này.')}
   }
 
-  /* ---- khởi động ---- */
+  /* ---- khởi động, và mỗi lần mở lại app (vd. Phím tắt mở app khi cắm CarPlay) ---- */
+  let manual=false,hidden=0;
+  const manualStop=()=>{manual=true};
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible'){hidden=Date.now();return}
+    if(!isNative||DEMO||!S.set.autoGps||!hidden||Date.now()-hidden<60000)return;
+    manual=false; /* rời app hơn 1 phút: coi như chuyến mới */
+    if(!S.running)startGps();else window.CAR&&CAR();
+  });
   addEventListener('load',()=>{
     if(!isNative||DEMO||!S.set.autoGps)return;
-    setTimeout(()=>{if(S.running)return;startGps();speak(`Chào ${driver()||'bạn'}, chúc ${S.set.pronoun==='bạn'||!driver()?'bạn':S.set.pronoun} đi đường an toàn`)},1500);
+    setTimeout(()=>{if(S.running||manual)return;startGps();speak(`Chào ${driver()||'bạn'}, chúc ${S.set.pronoun==='bạn'||!driver()?'bạn':S.set.pronoun} đi đường an toàn`)},1500);
   });
-  return{score,fix,end,corridor,isNative};
+  return{score,fix,end,corridor,isNative,manualStop};
 })();
 window.PRO=PRO;
 

@@ -349,7 +349,7 @@ const ACT={
   update:()=>Updater.run(),
   tab:v=>{tab=v;adding=false;follow=true;go(null)},
   sound:()=>{S.set.sound=!S.set.sound;persist();if(S.set.sound)speak('Đã bật âm thanh');else window.speechSynthesis?.cancel();render()},
-  gps:()=>S.running?stop():startGps(), sim:()=>{tab='drive';startSim();go(null)},
+  gps:()=>{if(S.running){window.PRO&&PRO.manualStop();stop()}else startGps()}, sim:()=>{tab='drive';startSim();go(null)},
   save:v=>{const [t,n]=v.split(':');quickSave(t,+n)}, clear:clearLimit,
   voice:()=>{heard='';go('voice');if(!DEMO)listen()}, voiceclose:()=>{rec&&rec.abort();rec=null;go(null)}, listen, cmd:command,
   hud:()=>{land='hud';render()},carplay:()=>{land='carplay';render()},androidauto:()=>{land='androidauto';render()},

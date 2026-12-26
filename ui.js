@@ -54,8 +54,9 @@ V.drive=()=>{
      +box('a',104,1620,998,26,`<div style="width:${near*100}%;height:100%;border-radius:13px;background:#ffc66b"></div>`,'border-radius:13px;background:#25314a');
   }else h+=card('#141d30','')+C(S.limit==null?'Chưa có giới hạn tốc độ':'Đúng tốc độ',52,1468,58,800,'',`width:1102px;text-align:center;color:${S.limit==null?'#f4f7fc':accent}`)
      +C(S.est?`Tối đa ${S.limit} km/h theo luật (ước tính) · thấy biển thì bấm Lưu nhanh`:'Chưa có cảnh báo gần · lưu biển hoặc tải dữ liệu OSM',52,1570,34,400,'gray','width:1102px;text-align:center');
-  h+=box('btn',52,1735,532,160,I('mic',52)+'Giọng nói','','data-act="voice"')
-   +box(S.running?'btn red':'btn mint',622,1735,532,160,I(S.running?'square':'play',52)+(S.running?'Dừng GPS':'Bật GPS'),'','data-act="gps"')
+  h+=box('btn',52,1735,351,160,I('mic',48)+'Nói','','data-act="voice"')
+   +box('btn',427.5,1735,351,160,I('navigation',48)+'Google','color:#7da0ff','data-act="gmaps"')
+   +box(S.running?'btn red':'btn mint',803,1735,351,160,I(S.running?'square':'play',52)+(S.running?'Dừng':'Bật GPS'),'','data-act="gps"')
    +C('Lưu nhanh',55,1945,48,800)+C('Theo hướng xe',752,1957,32,400,'gray','width:399px;text-align:right');
   [40,50,60,80,90,100,120].forEach((v,i)=>{const x=[52,427.5,803][i%3],y=2030+Math.floor(i/3)*140;h+=box('btn',x,y,351,123,sign(127,14,95,v,40),'',`data-act="save" data-v="speed:${v}"`)});
   h+=box('btn',427.5,2310,351,123,I('camera',48)+'Camera','color:#ffc66b','data-act="save" data-v="camera:0"')+box('btn',803,2310,351,123,I('house',48)+'Dân cư','color:#7da0ff','data-act="save" data-v="residential:50"')
@@ -93,6 +94,7 @@ V.map=()=>{
   /* bảng tốc độ gom một chỗ: tốc độ thật · giới hạn · cảnh báo, ngay cả khi đang dẫn đường */
   const top=bottom-450,over=S.over,ink=over?'#fff':'#202124',soft=over?'#ffd9d6':'#5f6368';
   h+=gbox(1032,st?380:420,138,138,gmid('layers','',60),'border-radius:50%;'+grey,'layers')+locate(top-170);
+  h+=gbox(300,top-150,606,120,gmid('navigation',navi?'Dẫn bằng Google Maps':'Mở Google Maps',42),`border-radius:60px;background:#fff;color:${blue};font-weight:700`,'gmaps');
   h+=gbox(0,top,1206,520,'',`border-radius:60px 60px 0 0;${over?'background:#d93025':''}`);
   h+=T(30,top+30,`<b class="num" style="display:block;font-size:170px;line-height:190px;color:${ink}">${S.speed}</b><span style="display:block;font-size:32px;line-height:40px;color:${soft}">km/h</span>`,'width:350px;text-align:center;z-index:3')
     +estSign(sign(390,top+45,220,S.limit,96).replace('class="sign num" style="','class="sign num" style="z-index:3;'));
@@ -363,6 +365,12 @@ const ACT={
   layers:()=>{satellite=!satellite;tiles?.setUrl(tileUrl(satellite?'World_Imagery':'World_Street_Map'))},
   plus:()=>map?.zoomIn(),minus:()=>map?.zoomOut(),'locate-fixed':()=>{follow=true;map?.setView([S.lat,S.lng],17)},
   navend:()=>{navi=null;render()},
+  /* Google Maps lo bản đồ và chỉ đường, app này chạy phía sau để cảnh báo tốc độ (thẻ trên đảo động và CarPlay) */
+  gmaps:()=>{
+    const wait=S.running?0:900;if(!S.running)startGps();
+    const url=navi?.to?`https://www.google.com/maps/dir/?api=1&destination=${navi.to.lat},${navi.to.lng}&travelmode=driving&dir_action=navigate`:'https://www.google.com/maps';
+    setTimeout(()=>window.open(url,'_blank'),wait);
+  },
   filter:v=>{filter=v;render()}, import:()=>$('file').click(), export:exportJson,
   wipe:()=>{if(S.points.length&&confirm('Xóa toàn bộ điểm đã lưu? Nên bấm "Xuất JSON" trước.')){S.points=[];S.limit=null;S.near=null;persist();render()}},
   point:v=>{const p=S.points.find(x=>x.id===v);if(p&&confirm(`${label(p)}\n${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}\n\nXóa điểm này?`)){S.points=S.points.filter(x=>x!==p);if(S.near===p)S.near=null;persist();render()}},

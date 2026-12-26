@@ -134,6 +134,20 @@
   }
   window.BRIEF=brief;
 
+  /* nhiệt độ ngoài trời tại chỗ xe (dự báo theo khu vực), 15 phút hỏi một lần */
+  let tempAt=0,tempTry=0;
+  if(!DEMO)setInterval(async()=>{
+    const now=Date.now();
+    if(now-tempAt>3600000)S.temp=null;
+    if(!S.fix||S.sim||now-tempAt<900000||now-tempTry<60000)return;
+    tempTry=now;
+    try{
+      const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${S.lat.toFixed(1)}&longitude=${S.lng.toFixed(1)}&current=temperature_2m&temperature_unit=celsius`,{signal:AbortSignal.timeout(6000)});
+      if(!r.ok)return;
+      S.temp=Math.round((await r.json()).current.temperature_2m);tempAt=now;render();
+    }catch(e){}
+  },5000);
+
   /* ================= 4. SỔ XE ================= */
   const CKEY='thang_gps_car_v1';
   const car=Object.assign({dk:'',bh:'',odo:'',oil:'',every:10000,told:''},load(CKEY,{}));

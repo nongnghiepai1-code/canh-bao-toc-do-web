@@ -20,7 +20,8 @@ function gauge(cx,cy,r,w,value,id,max=120){
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx-r}" y1="${cy+r*.7}" x2="${cx}" y2="${cy-r}"><stop stop-color="${red?'#ff5563':'#3ee6c1'}"/><stop offset="1" stop-color="${red?'#ffab80':'#3ee6c1'}"/></linearGradient></defs>${ticks}
   <path d="${arc(140,400)}" fill="none" stroke="#263747" stroke-width="${w}"/><path d="${arc(140,end)}" fill="none" stroke="url(#${id})" stroke-width="${w}" stroke-linecap="round"/><circle cx="${p(end,r)[0]}" cy="${p(end,r)[1]}" r="${w/2+2}" fill="${red?'#ffd5c8':'#cffff0'}"/>`;
 }
-const compass=h=>h==null?'':`${Math.round(h)}°&nbsp; ${['N','NE','E','SE','S','SW','W','NW'][Math.round(h/45)%8]}`;
+/* góc trên màn lái: nhiệt độ ngoài trời (độ C) và hướng xe viết bằng chữ, không dùng số độ kẻo nhầm với nhiệt độ */
+const compass=h=>[S.temp!=null&&S.fix?S.temp+'°C':'',h==null?'':['Bắc','Đông Bắc','Đông','Đông Nam','Nam','Tây Nam','Tây','Tây Bắc'][Math.round(h/45)%8]].filter(Boolean).join(' · ');
 const status=()=>S.over?['Đang vượt quá tốc độ!','#ff7b85','shield-alert']:S.limit==null?['Chưa có giới hạn tốc độ','#919db0','shield']:['Trong giới hạn tốc độ','#3ee6c1','shield-check'];
 function alertInfo(){
   const p=S.near;if(!p||S.nearDist>Math.max(radius(),DEMO?400:0))return null;
@@ -39,7 +40,7 @@ V.drive=()=>{
   const arc=(x,y)=>`M${p(x)}A${r} ${r} 0 ${y-x>180?1:0} 1 ${p(y)}`;
   const end=135+270*Math.max(.002,Math.min(S.speed/120,1));
   let h=C(`<span class="dot"></span>${S.fix?'GPS tốt':S.running?'Đang dò GPS':'GPS đang tắt'}${S.acc!=null&&S.fix?` · ± ${Math.round(S.acc)} m`:''}`,66,118,34,700,'',`color:${S.fix?accent:dim}`)
-   +C('Thắng GPS',64,170,58,800)+(compass(S.heading)?C(compass(S.heading),600,128,34,700,'',`width:380px;text-align:right;color:${dim}`):'')
+   +C('Thắng GPS',64,170,58,800)+(compass(S.heading)?C(compass(S.heading),480,152,52,800,'',`width:500px;text-align:right;white-space:nowrap;color:#f4f7fc`):'')
    +`<button class="ic" data-act="sound" style="left:1018px;top:122px;width:124px;height:124px;border-radius:40px">${I(S.set.sound?'volume-2':'volume-x',60)}</button>`
    +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
    +T(203,520,`<b class="num">${S.speed}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')

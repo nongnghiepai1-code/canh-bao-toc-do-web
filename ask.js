@@ -123,6 +123,10 @@
     const am=lunar(t);if(am)return am;
     if(window.AHEAD&&/phía trước|sắp tới/.test(t)&&/(có (gì|chi|cái gì)|gì không|báo gì)/.test(t))return AHEAD.say();
     if(!/chuyến này|đi được|chạy được|đã chạy/.test(t)){const r=route(t);if(r)return r}
+    /* giá xăng dầu, vàng đã có sẵn trong app */
+    if(window.FUEL&&/giá (xăng|dầu)|(xăng|dầu) (giá|bao nhiêu)/.test(t))return FUEL.answer();
+    if(window.GOLD&&/giá vàng|vàng (giá|bao nhiêu)/.test(t))return GOLD.answer();
+    if(/còn (bao xa|bao lâu|mấy (cây|km|tiếng))|bao (xa|lâu) nữa/.test(t)&&!navi)return'Mình chưa chọn điểm đến nên em chưa tính được. Nói: đi đến, rồi tên chỗ cần tới.';
     if(/giá (xăng|dầu|vàng|cà phê|tiêu|sầu riêng)|tỷ giá|xổ số|tin tức|thời sự|bóng đá/.test(t)&&!localStorage.getItem('thang_gemini_v1'))return'Tin mới và giá cả hôm nay em không xem được, em không muốn đoán bừa.';
     if(/phạt/.test(t)&&/tốc độ|quá|vượt/.test(t)&&!/camera|nguội/.test(t))return FINE;
     if(/thời tiết|trời.*(mưa|nắng)|có mưa|nhiệt độ|mấy độ|sương mù/.test(t))return weather(t);

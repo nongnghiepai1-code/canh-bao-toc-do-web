@@ -55,6 +55,12 @@
         else if(a==='say'&&data)speak(`Vàng miếng S J C mua vào ${short(data.p.bar[0])} triệu, bán ra ${short(data.p.bar[1])} triệu một lượng`);
       });
   }
+  async function answer(){
+    if(stale())await update(true);
+    const b=data?.p.bar;
+    if(!b)return'Em chưa lấy được giá vàng, chắc đang mất mạng.';
+    return`Vàng miếng S J C mua vào ${short(b[0])} triệu, bán ra ${short(b[1])} triệu một lượng${stale()?`. Giá này lấy từ ${when(data.at)}, có thể đã cũ`:''}.`;
+  }
   ACT.gold=()=>{show();update()};
-  window.GOLD={corner,parse,show,update};
+  window.GOLD={corner,parse,show,update,answer};
 })();

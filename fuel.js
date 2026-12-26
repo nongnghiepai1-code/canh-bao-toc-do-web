@@ -59,6 +59,13 @@
         else if(a==='say'&&data){const d=data.p[diesel()];speak(`Giá dầu ${d[zone()]} đồng một lít, xăng chín lăm ${data.p.a95[zone()]} đồng`)}
       });
   }
+  /* cho trợ lý trả lời khi hỏi giá */
+  async function answer(){
+    if(stale())await update(true);
+    const d=data?.p[diesel()];
+    if(!d)return'Em chưa lấy được giá xăng dầu, chắc đang mất mạng.';
+    return`Dầu ${money(d[zone()])} đồng một lít, xăng chín lăm ${money(data.p.a95[zone()])} đồng, vùng ${zone()+1}${stale()?`. Giá này lấy từ ${when(data.at)}, có thể đã cũ`:''}.`;
+  }
   ACT.fuel=()=>{show();update()};
-  window.FUEL={corner,parse,show,update,price:()=>data?.p[diesel()]?.[zone()]||0};
+  window.FUEL={corner,parse,show,update,answer,price:()=>data?.p[diesel()]?.[zone()]||0};
 })();

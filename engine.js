@@ -18,7 +18,7 @@ const angle=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
 const label=p=>p.type==='camera'?'Camera cảnh báo':p.type==='residential'?'Khu dân cư':`Biển tốc độ ${p.value} km/h`;
 
 let audio;
-function beep(urgent){if(!S.set.sound)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=urgent?880:587;o.type=urgent?'square':'sine';g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch(e){}}
+function beep(urgent){if(!S.set.sound||window.nativeSpeak)return; /* trên app: tiếng web có thể phát ra loa điện thoại, chỉ dùng giọng đọc */try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=urgent?880:587;o.type=urgent?'square':'sine';g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.25)}catch(e){}}
 /* xưng hô theo tên tài xế đặt trong Cài đặt */
 const driver=()=>{const n=(S.set.name||'').trim();return n?`${S.set.pronoun} ${n}`:''};
 const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};

@@ -57,5 +57,6 @@
   /* chọn giọng tiếng Việt hay nhất máy đang có (bản Nâng cao nếu đã tải) */
   let voice;
   call('TextToSpeech','getSupportedVoices').then(({voices})=>{const good=v=>/premium/i.test(v.voiceURI)?2:/enhanced/i.test(v.voiceURI)?1:0;let best=0;voices.forEach((v,i)=>{if(/^vi/i.test(v.lang)&&good(v)>best){best=good(v);voice=i}})}).catch(()=>{});
-  window.nativeSpeak=(text,rate)=>call('TextToSpeech','stop').catch(()=>{}).then(()=>call('TextToSpeech','speak',{text,lang:'vi-VN',rate,category:'playback',...(voice!=null&&{voice})})).catch(()=>{});
+  /* iPhone: đọc bằng phần gốc để tiếng ra loa xe; Android (không có phần đó) dùng plugin đọc */
+  window.nativeSpeak=(text,rate)=>call('SpeedActivity','speak',{text,rate,...(voice!=null&&{voice})}).catch(()=>call('TextToSpeech','stop').catch(()=>{}).then(()=>call('TextToSpeech','speak',{text,lang:'vi-VN',rate,category:'playback',...(voice!=null&&{voice})}))).catch(()=>{});
 })();

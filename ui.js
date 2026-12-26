@@ -333,7 +333,7 @@ function render(){
   icons();
 }
 let pressing=0;addEventListener('pointerdown',()=>pressing=Date.now());addEventListener('pointerup',()=>pressing=0);addEventListener('pointercancel',()=>pressing=0);
-window.onDrive=()=>{updateNav();moveMap();if(Date.now()-pressing>800&&!(tab==='settings'&&!overlay&&!land&&document.activeElement?.id==='rate'))render()};
+window.onDrive=()=>{window.CAR&&CAR();updateNav();moveMap();if(Date.now()-pressing>800&&!(tab==='settings'&&!overlay&&!land&&document.activeElement?.id==='rate'))render()};
 function go(o){overlay=o;land=null;$('scroll').scrollTop=0;render()}
 const ACT={
   update:()=>Updater.run(),

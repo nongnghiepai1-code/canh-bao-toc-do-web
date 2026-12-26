@@ -105,6 +105,7 @@ function stop(){
   if(simulated){S.fix=false;S.near=null;S.limit=null}
   S.hold=null;
   S.trip=null;S.running=false;S.speed=0;S.over=false;wake&&wake.release().catch(()=>{});persist();render();
+  window.CAR&&CAR();
 }
 
 function merge(list){

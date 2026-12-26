@@ -44,6 +44,15 @@
       })().catch(()=>finish('not-allowed'));
     }
   };
+  /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
+  let sent='',at=0,shown=false;
+  window.CAR=()=>{
+    if(!S.running){if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
+    const a=alertInfo(),state={speed:S.speed,limit:S.limit||0,over:!!S.over,note:a?`${a.title} · ${a.d} ${a.u}`:(S.fix?'':'Đang dò GPS')};
+    const key=JSON.stringify(state);
+    if(key===sent||(Date.now()-at<1000&&!state.over))return;
+    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',state).catch(()=>{sent=''});
+  };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   window.nativeSpeak=(text,rate)=>call('TextToSpeech','stop').catch(()=>{}).then(()=>call('TextToSpeech','speak',{text,lang:'vi-VN',rate,category:'playback'})).catch(()=>{});
 })();

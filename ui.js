@@ -24,6 +24,7 @@ const compass=h=>h==null?'':`${Math.round(h)}°&nbsp; ${['N','NE','E','SE','S','
 const status=()=>S.over?['Đang vượt quá tốc độ!','#ff7b85','shield-alert']:S.limit==null?['Chưa có giới hạn tốc độ','#919db0','shield']:['Trong giới hạn tốc độ','#3ee6c1','shield-check'];
 function alertInfo(){
   const p=S.near;if(!p||S.nearDist>Math.max(radius(),DEMO?400:0))return null;
+  if(SPOT[p.type])return {icon:SPOT[p.type][0],title:SPOT[p.type][1],sub:'Theo bản đồ OpenStreetMap',d:Math.round(S.nearDist),u:'m'};
   return {icon:p.type==='camera'?'camera':p.type==='residential'?'house':'gauge',title:p.type==='camera'?'Camera phía trước':p.type==='residential'?'Khu dân cư phía trước':`Biển ${p.value} phía trước`,
     sub:p.heading!=null&&S.heading!=null&&angle(p.heading,S.heading)<=50?'Cùng chiều di chuyển':'Điểm đã lưu',d:S.nearDist>=1000?vn(S.nearDist/1000):Math.round(S.nearDist),u:S.nearDist>=1000?'km':'m'};
 }

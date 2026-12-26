@@ -38,23 +38,52 @@ function matchRoad(pos,heading){
   return best;
 }
 /* Đường chưa gắn biển trên bản đồ: ước tính theo Thông tư 38/2024 cho ô tô con (luôn ghi rõ là ước tính) */
-let near={roads:[],areas:[],at:null},nearBusy=false,nearTry=0,estLast=null,estCount=0,estMiss=0;
+let near={roads:[],areas:[],spots:[],at:null},nearBusy=false,nearTry=0,estLast=null,estCount=0,estMiss=0;
 async function loadNear(){
   if(nearBusy||DEMO||S.sim||Date.now()-nearTry<20000||(near.at&&dist(S,near.at)<700))return;
   nearBusy=true;nearTry=Date.now();
   const at={lat:S.lat,lng:S.lng},a=`(around:1200,${at.lat},${at.lng})`;
   try{
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};);out tags geom;`})});
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};node[highway=traffic_signals]${a};node[railway=level_crossing]${a};node[traffic_calming~"^(bump|hump|table)$"]${a};node[barrier=toll_booth]${a};nwr[amenity~"^(school|kindergarten)$"]${a};);out tags geom;`})});
     if(!r.ok)throw 0;
-    const roads=[],areas=[];
+    const roads=[],areas=[],spots=[];
     for(const el of (await r.json()).elements){
-      if(!el.geometry)continue;
-      const t=el.tags,g=el.geometry.map(p=>[p.lat,p.lon]);
-      if(t.highway)roads.push({type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});else areas.push(g);
+      const t=el.tags||{},g=(el.geometry||[]).map(p=>[p.lat,p.lon]);
+      const spot=t.highway==='traffic_signals'?'light':t.railway==='level_crossing'?'rail':t.traffic_calming?'bump':t.barrier==='toll_booth'?'toll':/^(school|kindergarten)$/.test(t.amenity)?'school':null;
+      if(spot){
+        const b=el.bounds,lat=el.lat??(b?(b.minlat+b.maxlat)/2:g[0]?.[0]),lng=el.lon??(b?(b.minlon+b.maxlon)/2:g[0]?.[1]);
+        if(lat!=null)spots.push({type:spot,id:el.type+el.id,lat,lng});
+      }else if(!g.length)continue;
+      else if(t.highway)roads.push({type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});
+      else areas.push(g);
     }
-    near={roads,areas,at};
+    near={roads,areas,spots,at};
   }catch(e){}
   nearBusy=false;
+}
+/* đèn giao thông, đường sắt, gờ giảm tốc, trạm thu phí, trường học phía trước */
+const SPOT={
+  light:['traffic-cone','Đèn giao thông phía trước','Chú ý phía trước có đèn giao thông, mình chạy chậm lại',0],
+  rail:['triangle-alert','Đường sắt phía trước','Chú ý sắp qua đường sắt, mình dừng quan sát',0],
+  bump:['triangle-alert','Gờ giảm tốc phía trước','Chú ý phía trước có gờ giảm tốc',0],
+  toll:['triangle-alert','Trạm thu phí phía trước','Sắp tới trạm thu phí',0],
+  school:['triangle-alert','Trường học phía trước','Chú ý khu vực trường học, mình chạy chậm thôi',120]};
+const spotSaid={};
+function spotAlert(){
+  if(S.speed<15||S.heading==null)return;
+  const reach=Math.max(150,Math.min(S.speed*4,350)),now=Date.now();
+  let best=null,d0=Infinity;
+  for(const p of near.spots||[]){
+    const d=dist(S,p),side=SPOT[p.type][3];
+    /* trường học nằm lệch bên đường nên cho góc nhìn rộng hơn */
+    if(d>reach||d<15||angle(S.heading,bearing(S,p))>(side?50:25)||d>=d0)continue;
+    best=p;d0=d;
+  }
+  if(!best)return;
+  if(d0<S.nearDist){S.near={...best,heading:null};S.nearDist=d0}
+  /* một ngã tư có nhiều đèn, một trường có nhiều dãy: mỗi loại chỉ nhắc một lần trong 45 giây */
+  if(now-(spotSaid[best.id]||0)<120000||now-(spotSaid[best.type]||0)<45000||S.over)return;
+  spotSaid[best.id]=spotSaid[best.type]=now;speak(SPOT[best.type][2]);
 }
 function inside(p,g){
   let hit=false;

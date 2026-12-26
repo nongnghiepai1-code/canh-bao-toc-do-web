@@ -71,6 +71,7 @@ function onFix(f){
     }
   }
   followRoad();
+  spotAlert();
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
   if(S.over&&now-lastOver>8000){lastOver=now;speak(`Cảnh báo vượt tốc độ. ${S.est?'Theo luật, tối đa khoảng':'Giới hạn'} ${S.limit} ki lô mét trên giờ`,true)}
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}

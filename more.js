@@ -132,7 +132,7 @@
   const plain=V.voice;
   V.voice=()=>{
     const [h,height]=plain(),ai=ASK.ai();
-    const text=gkey?'Bộ não: Gemini':ai==='ok'?'Bộ não: AI trên iPhone':ai?'Chưa có bộ não AI: câu khó sẽ không trả lời được':'';
+    const text=gkey?'Bộ não: Gemini':ai==='ok'?'Bộ não: AI trên iPhone':ai==='loading'?'iPhone đang tải AI, tải xong mới trả lời được câu khó':ai?'Chưa có bộ não AI: câu khó sẽ không trả lời được':'';
     return[h+(text?C(text,0,270,34,700,gkey||ai==='ok'?'green':'gold','width:1206px;text-align:center'):''),height];
   };
   const next=TALK.hear;

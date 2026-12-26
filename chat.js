@@ -98,7 +98,8 @@
     if(out==='')return; /* đã tự nói (bản tin chuyến đi) */
     if(out==null){
       try{out=await smart(q)}catch(e){}
-      out=out||local(q)||await ASK.unknown(q);
+      const car=/camera|phạt nguội|bắn tốc|giới hạn|tối đa|tốc độ|mấy giờ|giờ rồi|đi được|chạy được|đã chạy|chuyến này/.test(t);
+      out=out||(window.GEMINI?.on()&&!car?await ASK.unknown(q):local(q)||await ASK.unknown(q));
     }
     toast(out);
     say(out); /* đọc xong thì ui.js tự mở micro nghe tiếp */

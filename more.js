@@ -79,8 +79,9 @@
   async function gemini(q){
     const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 3 câu ngắn, không ký hiệu, không danh sách, không rủ nhìn màn hình. Xưng em, gọi người lái là "${driver()||'bạn'}". Bây giờ là ${new Date().toLocaleString('vi-VN')}. Người lái đã dặn: ${notes.slice(-10).join('; ')||'không có'}. Không biết chắc hoặc cần tin mới thì nói thật.`;
     const contents=[...past.slice(-6),{role:'user',parts:[{text:q}]}];
-    for(const model of ['gemini-flash-latest','gemini-flash-lite-latest']){
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-goog-api-key':gkey},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents})});
+    for(const [model,search] of [['gemini-flash-latest',true],['gemini-flash-latest',false],['gemini-flash-lite-latest',false]]){
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-goog-api-key':gkey},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,...(search?{tools:[{google_search:{}}]}:{})})});
+      if(search&&!r.ok)continue;
       if(r.status===429||r.status===404||r.status>=500){gstate=r.status===429?'limit':'';continue}
       if(!r.ok){gstate='key';return null}
       const out=(await r.json()).candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').replace(/[*#_`]/g,'').trim();
@@ -126,15 +127,23 @@
   };
   ACT.gkeyget=()=>window.open('https://aistudio.google.com/apikey','_blank');
   ACT.gkeydel=()=>{gkey='';save(GKEY,'');toast('Đã gỡ khoá Gemini.');render()};
-  document.addEventListener('change',e=>{if(e.target.id!=='ai-key')return;const v=e.target.value.trim();e.target.blur();if(v.length<20)return toast('Khoá này ngắn quá, chép lại cho đủ nghen.');gkey=v;save(GKEY,v);gstate='';toast('Đã gắn khoá Gemini.');render()});
-
-  /* nói rõ bộ não nào đang chạy, khỏi thắc mắc vì sao có câu không trả lời được */
-  const plain=V.voice;
-  V.voice=()=>{
-    const [h,height]=plain(),ai=ASK.ai();
-    const text=gkey?'Bộ não: Gemini':ai==='ok'?'Bộ não: AI trên iPhone':ai==='loading'?'iPhone đang tải AI, tải xong mới trả lời được câu khó':ai?'Chưa có bộ não AI: câu khó sẽ không trả lời được':'';
-    return[h+(text?C(text,0,270,34,700,gkey||ai==='ok'?'green':'gold','width:1206px;text-align:center'):''),height];
+  async function setKey(v){
+    v=(v||'').trim();
+    if(v.length<20||/\s/.test(v))return say('Cái vừa chép chưa phải khoá. Bấm lấy khoá, chép nguyên dòng khoá rồi bấm dán lại nghen.');
+    toast('Đang thử khoá...');
+    let r;
+    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{signal:AbortSignal.timeout(15000),headers:{'x-goog-api-key':v}})}catch(e){return say('Mạng yếu nên em chưa thử được khoá, lát bấm dán lại nghen.')}
+    if(!r.ok)return say('Google không nhận khoá này, mình chép lại cho đủ nghen.');
+    gkey=v;save(GKEY,v);gstate='';render();say('Xong rồi, giờ em dùng Gemini. Hỏi em gì cũng được nghen.');
+  }
+  ACT.gkeypaste=async()=>{
+    let v='';
+    try{v=await navigator.clipboard.readText()}catch(e){return toast('iPhone chưa cho dán. Kéo xuống dưới, dán vào ô Khoá Gemini nghen.')}
+    setKey(v);
   };
+  document.addEventListener('change',e=>{if(e.target.id!=='ai-key')return;const v=e.target.value;e.target.blur();setKey(v)});
+
+  window.GEMINI={on:()=>!!gkey};
   const next=TALK.hear;
   TALK.hear=q=>{
     const t=q.toLowerCase().trim().replace(/[?.!]+$/,'');

@@ -1,0 +1,181 @@
+'use strict';
+/* 5.5: học đoạn chưa rõ, biển cấm vượt / hết khu dân cư, sổ vượt tốc, màn tối giản, chia sẻ dữ liệu, đọc biển bằng camera. */
+(()=>{
+  const TODO='thang_todo_v1',SIGNS='thang_signs_v1',LOG='thang_over_v1';
+  let todo=load(TODO,[]),signs=load(SIGNS,[]),log=load(LOG,[]);
+  const LIMITS=[40,50,60,70,80,90,100,120];
+  const KINDS={nopass:['Cấm vượt','Khúc này cấm vượt, mình đừng vượt nghen'],endpass:['Hết cấm vượt','Hết đoạn cấm vượt'],endtown:['Hết khu dân cư','Hết khu dân cư, vẫn giữ tốc độ an toàn nghen']};
+  const btn=(text,act,value,extra='')=>`<button data-a="${act}" data-v="${value??''}" style="border:0;border-radius:18px;background:#25314a;color:#fff;font:800 18px inherit;padding:16px 10px;${extra}">${text}</button>`;
+  const full='width:100%;margin-top:10px';
+  /* bảng phủ toàn màn hình, nằm ngoài khung app nên không bị vẽ lại khi xe đang chạy */
+  function sheet(title,body,on){
+    document.getElementById('plus-sheet')?.remove();
+    const box=document.createElement('div');box.id='plus-sheet';
+    box.style.cssText='position:fixed;inset:0;z-index:99;overflow:auto;background:#0a0f1c;color:#fff;padding:calc(env(safe-area-inset-top) + 20px) 18px 60px';
+    box.innerHTML=`<div style="font-size:23px;font-weight:800;margin-bottom:14px">${title}</div>${body}${btn('Đóng','close','',full)}`;
+    box.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='close')return box.remove();on(b.dataset.a,b.dataset.v,box)};
+    document.body.append(box);return box;
+  }
+  const names={};
+  async function roadName(p){
+    const k=p.lat.toFixed(4)+','+p.lng.toFixed(4);
+    if(!names[k])try{
+      const j=await (await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=vi&location=${p.lng},${p.lat}`,{signal:AbortSignal.timeout(8000)})).json();
+      names[k]=(j.address?.LongLabel||'').split(',').slice(0,3).join(',')||k;
+    }catch(e){return k}
+    return names[k];
+  }
+  const fill=(box,list)=>list.forEach(async(p,i)=>{const t=await roadName(p),el=box.querySelector(`[data-name="${i}"]`);if(el)el.textContent=t});
+
+  /* ================= 1. đoạn còn phải ước tính: dừng xe thì xác nhận một lần, lần sau đúng ================= */
+  function remember(seen){
+    if(S.heading==null)return;
+    const k=roadKey(S,S.heading);if(!k||fixes[k])return;
+    const old=todo.find(t=>t.k===k);
+    if(old){if(seen&&old.seen!==seen){old.seen=seen;save(TODO,todo)}return}
+    todo=[{k,lat:S.lat,lng:S.lng,at:Date.now(),shown:S.limit,seen},...todo].slice(0,40);save(TODO,todo);
+  }
+  function review(){
+    if(S.speed>5)return toast('Dừng xe rồi hẵng xác nhận nghen.');
+    const list=todo.filter(t=>!fixes[t.k]).slice(0,15);
+    const box=sheet('Đoạn đường chưa chắc giới hạn',list.length?list.map((t,i)=>`<div style="background:#141d30;border-radius:22px;padding:14px;margin-bottom:12px"><div data-name="${i}" style="font-weight:700">Đang tìm tên đường…</div>
+      <div style="color:#8d9ab3;font-size:15px;margin:4px 0 10px">${new Date(t.at).toLocaleString('vi-VN')} · ${t.seen?`camera thấy biển ${t.seen}`:t.shown?`đang ước tính ${t.shown}`:'chưa có số'}</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${LIMITS.map(v=>btn(v,'set',i+':'+v,v===t.seen?'background:#1a73e8':'')).join('')}</div>${btn('Bỏ qua','skip',i,full)}</div>`).join(''):'<p>Chưa có đoạn nào cần xác nhận.</p>',
+      (a,v)=>{
+        const [i,limit]=v.split(':').map(Number),t=list[i];
+        if(a==='set'){fixes[t.k]=limit;save(XKEY,fixes)}
+        todo=todo.filter(x=>x.k!==t.k);save(TODO,todo);review();
+      });
+    fill(box,list);
+  }
+
+  /* ================= 4. biển cấm vượt, hết khu dân cư do mình lưu ================= */
+  function addSign(type){
+    if(!S.fix)return toast('Chưa có sóng GPS nên chưa lưu được.');
+    signs=[...signs,{type,lat:S.lat,lng:S.lng,h:S.heading}].slice(-500);save(SIGNS,signs);
+    said[type+S.lat+S.lng]=Date.now();toast('Đã lưu biển: '+KINDS[type][0]);speak('Đã lưu biển '+KINDS[type][0].toLowerCase());
+  }
+  const said={};
+  function watchSigns(){
+    if(S.speed<15||S.over)return;
+    for(const s of signs){
+      if(Math.abs(s.lat-S.lat)>.004||Math.abs(s.lng-S.lng)>.004)continue;
+      const d=dist(S,s),key=s.type+s.lat+s.lng;
+      if(d>180||(s.h!=null&&S.heading!=null&&angle(S.heading,s.h)>50)||(d>30&&S.heading!=null&&angle(S.heading,bearing(S,s))>70))continue;
+      if(Date.now()-(said[key]||0)>300000){said[key]=Date.now();speak(KINDS[s.type][1])}
+    }
+  }
+
+  /* ================= 8. sổ vượt tốc ================= */
+  let was=false;
+  function record(){
+    if(S.sim)return;
+    if(S.over&&!was){log=[{at:Date.now(),lat:S.lat,lng:S.lng,limit:S.limit,max:S.speed,est:!!S.est},...log].slice(0,200);save(LOG,log)}
+    else if(S.over&&log[0]&&S.speed>log[0].max){log[0].max=S.speed;save(LOG,log)}
+    was=S.over;
+  }
+  function spots(){
+    const out=[];
+    for(const e of log.filter(e=>Date.now()-e.at<7*864e5)){
+      const g=out.find(g=>dist(g,e)<300);
+      if(g){g.n++;g.over=Math.max(g.over,e.max-e.limit)}else out.push({lat:e.lat,lng:e.lng,n:1,over:e.max-e.limit,limit:e.limit,est:e.est});
+    }
+    return out.sort((a,b)=>b.n-a.n||b.over-a.over).slice(0,8);
+  }
+  function overReport(){
+    const list=spots();
+    const box=sheet('Chỗ hay vượt tốc (7 ngày)',list.length?list.map((g,i)=>`<div style="background:#141d30;border-radius:22px;padding:14px;margin-bottom:10px"><div data-name="${i}" style="font-weight:700">Đang tìm tên đường…</div><div style="color:#ffc66b;margin-top:4px">${g.n} lần · cao nhất vượt ${g.over} km/h (giới hạn ${g.limit}${g.est?', ước tính':''})</div></div>`).join(''):'<p>Tuần này chưa ghi nhận lần vượt tốc nào.</p>',()=>{});
+    fill(box,list);
+  }
+
+  /* ================= 6. màn lái tối giản ================= */
+  let dark=null,dismissed=false,timer;
+  function paint(){
+    if(!dark)return;
+    const a=alertInfo(),est=S.est?'ước tính':'';
+    dark.innerHTML=`<div style="font:800 min(46vw,46vh)/1 inherit;font-size:min(48vw,40vh);font-weight:800;color:${S.over?'#ff4d55':'#e8fff8'}">${S.speed}</div>
+      <div style="width:36vw;height:36vw;max-width:22vh;max-height:22vh;border-radius:50%;border:min(3.4vw,2vh) solid #c4302a;background:#e9e9e9;color:#111;display:flex;align-items:center;justify-content:center;font-size:min(15vw,9vh);font-weight:800;margin-top:2vh">${S.limit??'--'}</div>
+      <div style="color:#8d9ab3;font-size:18px;height:24px">${est}</div>
+      <div style="color:#ffc66b;font-size:22px;font-weight:800;text-align:center;height:60px">${a?`${a.title} · ${a.d} ${a.u}`:''}</div>
+      <div style="color:#4a5570;font-size:15px">Chạm để thoát</div>`;
+  }
+  function minimal(on){
+    if(!on){dark?.remove();dark=null;clearInterval(timer);return}
+    if(dark)return;
+    dark=document.createElement('div');
+    dark.style.cssText='position:fixed;inset:0;z-index:98;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px';
+    dark.onclick=()=>{dismissed=true;minimal(false)};
+    document.body.append(dark);paint();timer=setInterval(paint,500);
+  }
+
+  /* ================= 7. chia sẻ dữ liệu cho người quen, không qua máy chủ nào ================= */
+  async function share(){
+    const points=S.points.filter(p=>!p.demo).map(({type,value,lat,lng,heading})=>({type,value,lat,lng,heading}));
+    const n=Object.keys(fixes).length+signs.length+points.length;
+    if(!n)return toast('Chưa có biển nào mình lưu hay sửa để chia sẻ.');
+    const text=JSON.stringify({app:'ThangGPS',v:1,fixes,signs,points});
+    try{if(navigator.share)await navigator.share({title:'Dữ liệu Thắng GPS',text});else{await navigator.clipboard.writeText(text);toast('Đã chép, dán gửi cho bạn bè qua Zalo.')}}catch(e){}
+  }
+  const ok=(lat,lng)=>Math.abs(lat)<=90&&Math.abs(lng)<=180;
+  function receive(text){
+    try{
+      const d=JSON.parse(text);if(d.app!=='ThangGPS')throw 0;
+      let n=0;
+      for(const [k,v] of Object.entries(d.fixes||{}))if(/^-?[\d.]+,-?[\d.]+\|-?[\d.]+,-?[\d.]+\|[01]$/.test(k)&&LIMITS.includes(v)&&fixes[k]==null){fixes[k]=v;n++}
+      for(const s of (d.signs||[]).slice(0,500))if(KINDS[s.type]&&ok(s.lat,s.lng)&&!signs.some(x=>x.type===s.type&&dist(x,s)<50)){signs.push({type:s.type,lat:+s.lat,lng:+s.lng,h:Number.isFinite(s.h)?s.h:null});n++}
+      save(XKEY,fixes);save(SIGNS,signs);n+=merge((d.points||[]).slice(0,2000).map(p=>({...p,source:'import'})));
+      toast(n?`Đã nhận ${n} mục mới.`:'Không có gì mới so với máy mình.');render();
+    }catch(e){toast('Nội dung vừa chép không phải dữ liệu Thắng GPS.')}
+  }
+  const paste=async()=>{try{receive(await navigator.clipboard.readText())}catch(e){toast('iPhone chưa cho dán. Chép lại rồi thử lần nữa.')}};
+
+  /* ================= 2. đọc biển bằng camera (thử nghiệm): chỉ ghi để xác nhận, không tự đổi số ================= */
+  const C=window.Capacitor,native=C?.getPlatform?.()==='ios';
+  const call=(m,o)=>C.nativePromise('SpeedActivity',m,o||{});
+  let reading=false;
+  function camera(){
+    if(!native)return;
+    const want=!!S.set.signcam&&S.running&&!S.sim&&document.visibilityState==='visible';
+    if(want===reading)return;
+    reading=want;
+    call(want?'startSigns':'stopSigns').catch(()=>{if(want){reading=false;S.set.signcam=false;persist();toast('Chưa được quyền camera nên chưa đọc biển được.')}});
+  }
+  function seen(v){
+    if(!LIMITS.includes(v)||!S.fix)return;
+    if(v!==S.limit||S.est){remember(v);toast(`Camera thấy biển ${v}. Dừng xe rồi xác nhận nghen.`)}
+  }
+  if(native)C.nativeCallback('SpeedActivity','addListener',{eventName:'sign'},e=>{if(e)seen(+e.value)});
+  setInterval(camera,3000);document.addEventListener('visibilitychange',camera);
+
+  /* ================= bảng chọn ================= */
+  function menu(){
+    const n=todo.filter(t=>!fixes[t.k]).length;
+    sheet('Học đường và chia sẻ',
+      btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
+      +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
+      +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
+      +btn(`Tự mở màn tối giản ban đêm: ${S.set.night!==false?'BẬT':'TẮT'}`,'night','',full)
+      +btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)
+      +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
+      (a,v,box)=>{
+        if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
+        else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}
+        else if(a==='night'){S.set.night=S.set.night===false;persist();menu()}
+      });
+  }
+
+  let tripAt=0;
+  const base=window.onDrive;
+  window.onDrive=()=>{
+    base&&base();
+    record();watchSigns();
+    if(S.speed>=20&&(S.est||S.limit==null))remember();
+    if(S.trip&&S.trip.start!==tripAt){tripAt=S.trip.start;dismissed=false}
+    const h=new Date().getHours();
+    if(S.set.night!==false&&!dismissed&&!dark&&S.speed>=25&&(h>=18||h<5)&&tab==='drive'&&!overlay&&!land&&!document.getElementById('plus-sheet'))minimal(true);
+  };
+  setInterval(()=>{if(dark&&!S.running)minimal(false)},2000);
+  ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;
+  window.PLUS={addSign,receive,seen,spots,list:()=>({todo,signs,log}),kinds:KINDS};
+})();

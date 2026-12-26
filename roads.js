@@ -62,11 +62,12 @@ function openFix(){
   if(!S.fix)return toast('Chưa có sóng GPS nên chưa sửa được.');
   /* chốt đoạn đường lúc vừa chạm, xe chạy thêm trong khi chọn cũng không lệch */
   const key=S.heading==null?null:roadKey(S,S.heading),box=document.createElement('div');
-  box.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(5,8,15,.94);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:14px;padding:20px';
+  box.style.cssText='position:fixed;inset:0;z-index:99;overflow:auto;background:rgba(5,8,15,.94);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:14px;padding:20px';
   const b=(t,v,round)=>`<button data-v="${v}" style="width:${round?'29%':'90%'};height:${round?'96px':'64px'};border-radius:${round?'26px':'20px'};border:${round?'7px solid #e5352f':'0'};background:${round?'#fff':'#25314a'};color:${round?'#111':'#fff'};font:800 ${round?34:20}px inherit">${t}</button>`;
   box.innerHTML='<div style="width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800">Đoạn này biển ghi bao nhiêu?</div>'
-    +[40,50,60,70,80,90,100,120].map(v=>b(v,v,true)).join('')+(key&&fixes[key]?b('Bỏ số mình đã sửa',0):'')+b('Đóng',-1);
+    +[40,50,60,70,80,90,100,120].map(v=>b(v,v,true)).join('')+['nopass:Cấm vượt','endpass:Hết cấm vượt','endtown:Hết khu dân cư'].map(x=>b(x.split(':')[1],x.split(':')[0])).join('')+(key&&fixes[key]?b('Bỏ số mình đã sửa',0):'')+b('Đóng',-1);
   box.onclick=e=>{
+    const kind=e.target.dataset.v;if(kind&&window.PLUS?.kinds[kind]){box.remove();return PLUS.addSign(kind)}
     const v=+(e.target.dataset.v??NaN);if(Number.isNaN(v))return;box.remove();
     if(v<0)return;
     if(!v){delete fixes[key];save(XKEY,fixes);S.limit=null;S.fromRoad=false;S.est=false;toast('Đã bỏ số sửa.');return render()}

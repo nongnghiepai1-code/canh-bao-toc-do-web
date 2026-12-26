@@ -67,8 +67,9 @@ function onFix(f){
     /* bỏ qua điểm đã nằm phía sau xe */
     if(S.speed>=10&&S.heading!=null&&d>30&&angle(S.heading,bearing(S,p))>100)continue;
     if(d<S.nearDist){S.near=p;S.nearDist=d}
-    if(p.type==='camera'&&d<=120&&S.speed>=25&&now-(urgentCam[p.id]||0)>20000){urgentCam[p.id]=now;speak('Chú ý camera ngay phía trước',true)}
-    else if(d<=radius()&&now-(spoken[p.id]||0)>25000){
+    const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
+    if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
+    else if(d<=(cam?Math.max(500,radius()):radius())&&now-(spoken[p.id]||0)>(cam?180000:25000)){
       spoken[p.id]=now;window.FB&&FB.alert(p);
       if(p.type!=='camera'){S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}
       speak(p.type==='camera'?`Chú ý phía trước ${Math.max(50,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');

@@ -62,8 +62,9 @@ V.drive=()=>{
    +C('Lưu nhanh',55,1945,48,800)+C('Theo hướng xe',752,1957,32,400,'gray','width:399px;text-align:right');
   [40,50,60,80,90,100,120].forEach((v,i)=>{const x=[52,427.5,803][i%3],y=2030+Math.floor(i/3)*140;h+=box('btn',x,y,351,123,sign(127,14,95,v,40),'',`data-act="save" data-v="speed:${v}"`)});
   h+=box('btn',427.5,2310,351,123,I('camera',48)+'Camera','color:#ffc66b','data-act="save" data-v="camera:0"')+box('btn',803,2310,351,123,I('house',48)+'Dân cư','color:#7da0ff','data-act="save" data-v="residential:50"')
+   +box('btn',52,2610,532,131,I('moon',48)+'Màn tối giản','','data-act="minimal"')+box('btn',622,2610,532,131,I('database',48)+'Học & chia sẻ','','data-act="plusmenu"')
    +box('btn',52,2465,532,131,I('scan-line',48)+'HUD kính lái','','data-act="hud"')+box('btn',622,2465,532,131,I('circle-off',48)+'Hết giới hạn','','data-act="clear"');
-  return [h,2900];
+  return [h,3045];
 };
 
 let navi=null,pick=null,adding=false,pType='speed',pVal=60;

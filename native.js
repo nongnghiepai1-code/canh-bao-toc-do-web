@@ -18,7 +18,7 @@
   }});
   /* nhận giọng nói tiếng Việt: giả lập webkitSpeechRecognition bằng plugin của máy */
   const SR='SpeechRecognition';
-  window.SpeechRecognition=class{
+  const Plugin=class{
     start(){
       let text='',timer,ended=false,ids=[];
       const finish=async error=>{
@@ -44,6 +44,31 @@
       })().catch(()=>finish('not-allowed'));
     }
   };
+  /* iPhone: thu âm bằng phần gốc riêng (báo lúc micro sẵn sàng, hiện chữ ngay khi nói, báo lỗi rõ ràng) */
+  let active=null;
+  const Own=class{
+    start(){
+      active?.close();active=this;
+      this.safety=setTimeout(()=>this.close(),45000);
+      const words=['cây xăng','quán ăn','camera phạt nguội','chỗ này có chốt','giới hạn tốc độ','đoạn này biển','đi đến','thời tiết','sổ xe','Buôn Ma Thuột','Đắk Lắk','Pleiku','Đà Lạt','Nha Trang',...(window.NOTES?.()||[]).slice(-10)];
+      call('SpeedActivity','listen',{language:this.lang||'vi-VN',hints:words}).catch(()=>{this.onerror&&this.onerror({error:'busy'});this.close()});
+    }
+    close(){if(active!==this)return;active=null;clearTimeout(this.safety);this.onend&&this.onend()}
+    stop(){call('SpeedActivity','stopListen').catch(()=>this.close())}
+    abort(){active=null;clearTimeout(this.safety);call('SpeedActivity','stopListen',{discard:true}).catch(()=>{})}
+    on(e){
+      if(e.type==='ready')this.onready&&this.onready();
+      else if(e.type==='level')this.onlevel&&this.onlevel(e.level);
+      else if(e.type==='partial'||e.type==='final'){
+        const r=[{transcript:e.text}];r.isFinal=e.type==='final';this.onresult&&this.onresult({results:[r]});
+        if(r.isFinal)this.close();
+      }else if(e.type==='error'){this.onerror&&this.onerror({error:e.code});this.close()}
+    }
+  };
+  if(C.getPlatform?.()==='ios'){
+    window.SpeechRecognition=Own;
+    C.nativeCallback('SpeedActivity','addListener',{eventName:'speech'},e=>{if(e&&active)active.on(e)});
+  }else window.SpeechRecognition=Plugin;
   /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
   let sent='',at=0,shown=false,alerted=0;
   window.CAR=()=>{

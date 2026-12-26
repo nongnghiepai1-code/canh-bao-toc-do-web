@@ -195,10 +195,10 @@ V.voice=()=>{
   let bars='';[10,28,38,70,45,93,62,128,83,141,101,72,120,67,45,80,33,57,31,18].forEach((v,i)=>bars+=`<rect x="${365+i*24.7}" y="${1181-v/2}" width="13" height="${v}" rx="6.5" fill="url(#wv)"/>`);
   h+=`<svg class="a" style="left:0;top:0;pointer-events:none" width="1206" height="1260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset=".1" stop-color="#8ff4e8"/><stop offset=".4" stop-color="#55c3da"/><stop offset=".65" stop-color="#4361b4"/><stop offset="1" stop-color="#1d2a5c"/></linearGradient><linearGradient id="wv" gradientUnits="userSpaceOnUse" x1="0" y1="1110" x2="0" y2="1250"><stop stop-color="#83b4ff"/><stop offset="1" stop-color="#77f7d4"/></linearGradient></defs>
   <g fill="none"><circle cx="603" cy="792" r="359" stroke="#202e45" stroke-width="3"/><circle cx="603" cy="792" r="299" stroke="#2c3e68" stroke-width="3"/><path d="M354 618A304 304 0 0 1 810 569M858 958A304 304 0 0 1 451 1055" stroke="#7aa2fb" stroke-width="7" stroke-linecap="round"/><circle cx="603" cy="792" r="239" stroke="#305b76" stroke-width="3"/></g>
-  <circle cx="603" cy="792" r="222" fill="url(#rg)" stroke="#b9fbff" stroke-width="6"/><circle cx="603" cy="792" r="164" fill="#1e3654" stroke="#5d86a5" stroke-width="2"/>${dots}${on?bars:''}</svg>`
+  <circle cx="603" cy="792" r="222" fill="url(#rg)" stroke="#b9fbff" stroke-width="6"/><circle cx="603" cy="792" r="164" fill="#1e3654" stroke="#5d86a5" stroke-width="2"/>${dots}${DEMO?bars:''}</svg>`
    +`<button class="a" data-act="listen" style="left:524px;top:712px">${I('mic',158,'#c5fff2',1.8)}</button>`
-   +C(on?'Đang nghe...':'Chạm để nói',0,1246,86,800,'','width:1206px;text-align:center')+C('Hỏi em gì cũng được, em trả lời<br>bằng giọng nói. Không cần nhìn màn hình.',0,1365,35,400,'gray','width:1206px;text-align:center;line-height:1.5')
-   +box('card',55,1509,1097,289,'','border-radius:55px')+C('NHẬN DIỆN GIỌNG NÓI',96,1546,30,700,'gray')+C(heard?`“${esc(heard)}”`:'“…”',96,1609,74,800,'green','max-width:1010px;overflow:hidden')+T(96,1725,I('audio-lines',46,'#779dff'))+C(on?'Đang xử lý lệnh':'Sẵn sàng',165,1729,32,400,'gray')
+   +C(on?(rec&&!rec.ready?'Đang bật micro...':'Nói đi, em nghe'):'Chạm để nói',0,1246,80,800,'','width:1206px;text-align:center')+(on?box('a',303,1170,600,26,'<div id="mlevel" style="width:8%;height:100%;border-radius:9px;background:#3ee6c1"></div>','border-radius:9px;background:#25314a'):'')+C('Hỏi em gì cũng được, em trả lời<br>bằng giọng nói. Không cần nhìn màn hình.',0,1365,35,400,'gray','width:1206px;text-align:center;line-height:1.5')
+   +box('card',55,1509,1097,289,'','border-radius:55px')+C('NHẬN DIỆN GIỌNG NÓI',96,1546,30,700,'gray')+C(heard?`“${esc(heard)}”`:'“…”',96,1600,heard.length>18?44:74,800,'green','width:1015px;max-height:120px;overflow:hidden;line-height:1.3')+T(96,1725,I('audio-lines',46,'#779dff'))+C(on?'Đang xử lý lệnh':'Sẵn sàng',165,1729,32,400,'gray')
    +C('Lệnh gợi ý',55,1827,48,800);
   [['gauge','Lưu 60','lưu 60'],['camera','Camera','camera'],['house','Dân cư','dân cư'],['circle-off','Hết biển','hết biển']].forEach(([ic,n,cmd],i)=>h+=box('btn',i%2?619:55,i<2?1904:2028,532,108,I(ic,50,'#779dff')+n,'justify-content:flex-start;padding-left:34px;background:#19263a',`data-act="cmd" data-v="${cmd}"`));
   h+=box('btn red',55,2162,1097,121,I(on?'square':'mic',44)+(on?'Dừng nghe':'Bắt đầu nghe'),'','data-act="listen"');
@@ -213,16 +213,34 @@ function command(text){
     if(m&&/lưu|biển|tốc độ/.test(t))quickSave('speed',m[0]);else toast('Chưa hiểu lệnh: '+text)}
   render();
 }
-function listen(){
+function listen(follow){
+  follow=follow===true; /* nghe tiếp sau câu trả lời */
   if(rec){rec.stop();rec=null;return render()}
   /* mở micro thì ngưng đọc, không để máy tự nghe tiếng của mình */
   window.nativeHush?nativeHush():window.speechSynthesis?.cancel();
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return toast('Trình duyệt này không hỗ trợ nhận giọng nói. Hãy bấm các lệnh gợi ý.');
-  rec=new SR();rec.lang='vi-VN';
-  rec.onresult=e=>{const r=e.results[e.results.length-1];if(r.isFinal)TALK.hear(r[0].transcript)};
-  rec.onerror=e=>{if(e.error==='not-allowed')toast('Chưa được cấp quyền micro.')};
-  rec.onend=()=>{rec=null;render()};rec.start();render();
+  const r=new SR();rec=r;r.lang='vi-VN';r.ready=!window.nativeHush;heard='';
+  r.onready=()=>{r.ready=true;render()};
+  /* vạch âm lượng: thấy nhúc nhích là micro đang nghe */
+  r.onlevel=v=>{const e=$('mlevel');if(e)e.style.width=Math.round(8+v*92)+'%'};
+  r.onresult=e=>{const x=e.results[e.results.length-1];heard=x[0].transcript;if(x.isFinal)answer(heard);else render()};
+  r.onerror=e=>{
+    const m={'not-allowed':'Chưa được cấp quyền micro. Vào Cài đặt iPhone, Thắng GPS, bật Micro và Nhận dạng giọng nói.','no-speech':'Em chưa nghe thấy gì. Chạm micro rồi nói sau tiếng ting nghen.',network:'Mạng yếu nên em chưa nhận được giọng. Thử lại sau nghen.',busy:'Micro đang bận, có thể đang gọi điện. Thử lại nghen.'}[e.error];
+    if(!m||(follow&&e.error==='no-speech'))return;toast(m);if(e.error!=='not-allowed')setTimeout(()=>speak(m),200);
+  };
+  r.onend=()=>{if(rec===r){rec=null;render()}};
+  r.start();render();
+}
+
+/* tự hỏi tự đáp: trả lời, đọc xong thì nghe câu kế, không phải bấm gì */
+async function answer(q){
+  window.lastSpeech=null;
+  await TALK.hear(q);
+  if(/^(thôi|tạm biệt|im đi|nghỉ đi|dừng|hết rồi|không hỏi nữa)/i.test(q.trim()))return;
+  const done=window.lastSpeech;if(!done?.then)return;
+  await done;
+  setTimeout(()=>{if(overlay==='voice'&&!rec&&document.visibilityState==='visible')listen(true)},400);
 }
 
 /* ---------- màn ngang: HUD / CarPlay / Android Auto (2400×1350) ---------- */

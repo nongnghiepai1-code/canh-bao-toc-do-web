@@ -101,11 +101,7 @@
       out=out||local(q)||await ASK.unknown(q);
     }
     toast(out);
-    const done=say(out);
-    /* đợi đọc xong rồi nghe tiếp; không hỏi nữa thì tự tắt */
-    const again=()=>{if(overlay==='voice'&&!rec)listen()};
-    /* chờ đọc hết câu mới mở micro lại; không biết lúc nào hết thì ước theo độ dài */
-    done?.then?done.then(()=>setTimeout(again,500)):setTimeout(again,2500+out.length*90);
+    say(out); /* đọc xong thì ui.js tự mở micro nghe tiếp */
   }
   window.TALK={hear,local};
 })();

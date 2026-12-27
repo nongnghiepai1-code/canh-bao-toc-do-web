@@ -202,7 +202,7 @@ function estimate(pos,heading,reach=25){
   if(!best)return null;
   const w=best.w,dual=w.one&&(w.lanes>=2||(!w.lanes&&(w.type==='trunk'||w.type==='primary')));
   /* không chắc thì lấy mức thấp: đường nhỏ, trong khu dân cư, hoặc nhiều ngã rẽ quanh xe */
-  const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||areas.some(g=>inside(pos,g));
+  const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||areas.some(g=>inside(pos,g))||(!live&&!['motorway','trunk','primary'].includes(w.type));
   return town?(dual?60:50):(dual?90:80);
 }
 /* Đang đỗ hoặc bò chậm: chưa biết hướng, vẫn cho biết giới hạn đường sát bên (lấy chiều thấp hơn) */
@@ -215,7 +215,8 @@ function idleLimit(){
   }
   if(best){S.limit=best.v;S.fromRoad=true;S.est=false;return}
   const e=estimate(S,null,40);
-  if(e!=null){S.limit=e;S.est=true}
+  /* đứng yên hoặc bò chậm: đã đoán thì đoán mức thấp */
+  if(e!=null){S.limit=e>=90?60:e>=80?50:e;S.est=true}
 }
 function followRoad(){
   if((!Roads.center||dist(S,Roads.center)>3000)&&Date.now()-roadTry>60000&&!S.sim)loadRoads();

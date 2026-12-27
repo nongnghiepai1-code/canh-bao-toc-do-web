@@ -90,6 +90,8 @@
     if(limit&&limit!==lastLimit){lastLimit=limit;return say(`Giới hạn ${limit}${S.est?' (ước tính)':''}`,`Đang chạy ${shownSpeed()} km/h`)}
     return every&&now-banner>=every*1000?say(`${shownSpeed()} km/h`,cap[0].toUpperCase()+cap.slice(1)):null;
   }
+  /* thử thông báo nổi khi xe đang đỗ: 8 giây để kịp mở Google Maps toàn màn hình */
+  window.testBanner=()=>setTimeout(()=>call('SpeedActivity','update',{speed:shownSpeed(),limit:S.limit||0,over:false,note:'Thử thông báo',alert:true,silent:true,title:'Thử thông báo',body:'Thấy dòng này là thông báo nổi đã chạy'}).catch(()=>{}),8000);
   window.CAR=()=>{
     if(!S.running){lastLimit=0;told='';if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
     const a=alertInfo(),speed=shownSpeed(),state={speed:speed<3?0:speed,limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?(speed<3?'Đang đỗ':'Chưa có giới hạn'):S.est?'Ước tính theo luật':'Đúng tốc độ'};

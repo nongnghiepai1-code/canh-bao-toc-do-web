@@ -74,7 +74,7 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')call('SpeedActivity','inCar').then(r=>{if(r?.value)drive()}).catch(()=>{})});
   }else window.SpeechRecognition=Plugin;
   /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
-  let sent='',at=0,shown=false,alerted=0,renew=true,renewed=0;
+  let warned=false,sent='',at=0,shown=false,alerted=0,renew=true,renewed=0;
   /* mở lại app hoặc vừa cắm xe thì dựng thẻ mới, cách nhau ít nhất 30 giây */
   window.renewCard=()=>{renew=true;sent='';window.CAR&&CAR()};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renewCard()});
@@ -103,7 +103,9 @@
     if(!alert&&!fresh&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
     if(fresh){renew=false;renewed=Date.now()}
     if(over)alerted=Date.now();
-    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,...info}).catch(()=>{sent=''});
+    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,...info}).catch(e=>{sent='';
+      /* iPhone đang tắt Hoạt động trực tiếp: nói rõ ngay, đừng im lặng */
+      if(!warned&&/denied/i.test(e?.message||'')&&S.speed<10){warned=true;speak('Màn hình xe đang bị tắt trong cài đặt điện thoại, mình bật lại giúp em nghen');window.PLUS&&PLUS.car()}});
   };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   /* chọn giọng tiếng Việt hay nhất máy đang có (bản Nâng cao nếu đã tải) */

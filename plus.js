@@ -192,14 +192,15 @@
     let s=null;if(native)try{s=await call('cardStatus')}catch(e){}
     const live=!!s?.cards?.some(c=>c==='active'||c==='stale');
     sheet('Màn hình xe',
-      (s?row(s.enabled,'Quyền Hoạt động trực tiếp',s.enabled?'Đang bật':'Đang tắt. Vào Cài đặt iPhone > Thắng GPS > bật Hoạt động trực tiếp')
+      (s?row(s.enabled,'Quyền Hoạt động trực tiếp',s.enabled?'Đang bật':'ĐANG TẮT, nên màn xe không hiện gì. Bấm nút Mở Cài đặt, rồi bật Hoạt động trực tiếp')+(s.enabled?'':btn('Mở Cài đặt iPhone','settings','',full))
         +row(live,'Thẻ tốc độ',live?'iPhone đã tạo thẻ':s.error?'iPhone không cho tạo: '+String(s.error).replace(/</g,'&lt;'):S.running?'Chưa có thẻ, bấm nút bên dưới':'Bật GPS thì mới có thẻ')
         +row(s.car,'Kết nối xe',s.car?'Đang nối CarPlay':'Chưa thấy CarPlay')
        :row(false,'Chưa đọc được','Cần cài bản app mới qua máy Mac'))
-      +'<p style="line-height:1.6">Ba dòng đều xanh mà màn xe vẫn trống: trên màn xe vào <b>Cài đặt</b>, bật <b>Hoạt động trực tiếp</b> (Live Activities) và <b>Gợi ý trên Bảng điều khiển</b>. Thẻ nằm ở Bảng điều khiển, chỗ các ô nhỏ. Đang mở app này trên điện thoại thì màn xe có thể ẩn thẻ: bấm nút <b>Google</b> hoặc về màn hình chính. Google Maps toàn màn hình thì không có chỗ cho thẻ, chỉ hiện thông báo nổi. Xe không cho app miễn phí hiện toàn màn hình.</p>'
+      +'<p style="line-height:1.6">Ba dòng đều xanh mà màn xe vẫn trống: trên màn xe vào <b>Cài đặt</b>, bật <b>Hoạt động trực tiếp</b> (Live Activities) và <b>Gợi ý trên Bảng điều khiển</b>. Thẻ nằm ở Bảng điều khiển, chỗ các ô nhỏ. Google Maps toàn màn hình thì không có chỗ cho thẻ, chỉ hiện thông báo nổi. Xe không cho app miễn phí hiện toàn màn hình.</p>'
       +btn(`Thông báo nổi khi giới hạn giảm, sắp tới camera: ${S.set.banner!==false?'BẬT':'TẮT'}`,'banner','',full)
       +btn('Tạo lại thẻ trên xe','renew','',full),
-      a=>{if(a==='banner'){S.set.banner=S.set.banner===false;persist();carCard()}
+      a=>{if(a==='settings')call('openSettings').catch(()=>toast('Vào Cài đặt iPhone > Thắng GPS > bật Hoạt động trực tiếp'));
+        else if(a==='banner'){S.set.banner=S.set.banner===false;persist();carCard()}
         else if(a==='renew'){if(!S.running)startGps();window.renewCard&&renewCard();toast('Đã tạo lại thẻ, Sếp xem màn xe');setTimeout(carCard,1500)}});
   }
 
@@ -246,5 +247,5 @@
   };
   setInterval(()=>{if(dark&&!S.running)minimal(false)},2000);
   ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;
-  window.PLUS={sheet,addSign,receive,seen,spots,list:()=>({todo,signs,log}),kinds:KINDS};
+  window.PLUS={car:carCard,sheet,addSign,receive,seen,spots,list:()=>({todo,signs,log}),kinds:KINDS};
 })();

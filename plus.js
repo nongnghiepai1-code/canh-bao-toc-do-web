@@ -198,10 +198,10 @@
        :row(false,'Chưa đọc được','Cần cài bản app mới qua máy Mac'))
       +'<p style="line-height:1.6">Ba dòng đều xanh mà màn xe vẫn trống: trên màn xe vào <b>Cài đặt</b>, bật <b>Hoạt động trực tiếp</b> (Live Activities) và <b>Gợi ý trên Bảng điều khiển</b>. Thẻ nằm ở Bảng điều khiển, chỗ các ô nhỏ. Muốn thấy liên tục cùng bản đồ: bấm <b>ô vuông góc dưới bên trái</b> màn xe để về Bảng điều khiển. Google Maps toàn màn hình chỉ hiện được thông báo nổi vài giây. Xe không cho app miễn phí hiện toàn màn hình.</p>'
       +btn(`Thông báo nổi khi giới hạn đổi, sắp tới camera: ${S.set.banner!==false?'BẬT':'TẮT'}`,'banner','',full)
-      +(S.set.banner!==false?btn(`Nhắc tốc độ trên màn xe: ${(S.set.every??60)?`mỗi ${S.set.every??60} giây`:'TẮT'}`,'every','',full):'')
+      +(S.set.banner!==false?btn(`Nhắc tốc độ trên màn xe: ${(S.set.every??10)?`mỗi ${S.set.every??10} giây`:'TẮT'}`,'every','',full):'')
       +btn('Tạo lại thẻ trên xe','renew','',full),
       a=>{if(a==='settings')call('openSettings').catch(()=>toast('Vào Cài đặt iPhone > Thắng GPS > bật Hoạt động trực tiếp'));
-        else if(a==='every'){const e=S.set.every??60;S.set.every=e===60?30:e===30?0:60;persist();carCard()}
+        else if(a==='every'){const e=S.set.every??10;S.set.every=e===10?30:e===30?60:e===60?0:10;persist();carCard()}
         else if(a==='banner'){S.set.banner=S.set.banner===false;persist();carCard()}
         else if(a==='renew'){if(!S.running)startGps();window.renewCard&&renewCard();toast('Đã tạo lại thẻ, Sếp xem màn xe');setTimeout(carCard,1500)}});
   }

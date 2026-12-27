@@ -84,11 +84,10 @@
   function news(a){
     if(S.set.banner===false||S.speed<10)return null;
     if(!a)told='';
-    const now=Date.now();if(now-banner<20000)return null;
+    const now=Date.now(),every=S.set.every??10;if(now-banner<(every&&every<20?every:20)*1000)return null;
     const limit=S.limit,cap=limit?`tối đa ${limit}${S.est?' (ước tính)':''}`:'chưa biết giới hạn',say=(title,body)=>{banner=now;return{title,body}};
     if(a&&a.title!==told){told=a.title;return say(a.title,`Còn ${a.d} ${a.u} · ${cap}`)}
     if(limit&&limit!==lastLimit){lastLimit=limit;return say(`Giới hạn ${limit}${S.est?' (ước tính)':''}`,`Đang chạy ${shownSpeed()} km/h`)}
-    const every=S.set.every??60;
     return every&&now-banner>=every*1000?say(`${shownSpeed()} km/h`,cap[0].toUpperCase()+cap.slice(1)):null;
   }
   window.CAR=()=>{

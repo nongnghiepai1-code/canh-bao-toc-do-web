@@ -3,7 +3,7 @@
 (()=>{
   /* mức, thời gian còn đáng đọc (giây) */
   const RULES=[
-    [3,10,/vượt tốc|quá tốc độ|camera|đường sắt|cầu hẹp|trường học|cua gấp|dốc xuống|đổ dốc|cấm đường|sương mù|mưa to/i],
+    [3,10,/vượt tốc|quá tốc độ|camera|đường sắt|cầu hẹp|trường học|khu vực chợ|cua gấp|dốc xuống|đổ dốc|cấm đường|sương mù|mưa to/i],
     [2,12,/phía trước|sắp (tới|qua|vào|vô)|còn khoảng|giới hạn|khu dân cư|đèn giao thông|gờ giảm tốc|thu phí|tắc đường|đang đông|có mưa|biển báo/i],
     [0,90,/uống nước|khát|buồn ngủ|mỏi|nghỉ (ngơi|tay|chút|sau)|dừng nghỉ|nghe nhạc|ăn (sáng|trưa|tối|cơm|gì)|hết hạn|đăng kiểm|bảo hiểm|thay nhớt/i]];
   const rank=(text,urgent)=>urgent?[4,15]:(RULES.find(r=>r[2].test(text))||[1,45]).slice(0,2);

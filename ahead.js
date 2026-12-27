@@ -1,7 +1,7 @@
 'use strict';
 /* 6.3: "Phía trước có gì": liệt kê điểm chú ý trong 5 cây số theo hướng xe (hoặc theo tuyến đang dẫn). */
 (()=>{
-  const NAME={light:'đèn giao thông',rail:'đường sắt',bump:'gờ giảm tốc',toll:'trạm thu phí',school:'trường học',bridge:'cầu hẹp',camera:'camera tốc độ'};
+  const NAME={light:'đèn giao thông',rail:'đường sắt',bump:'gờ giảm tốc',toll:'trạm thu phí',school:'trường học',market:'chợ',bridge:'cầu hẹp',camera:'camera tốc độ'};
   const at=([lat,lng])=>({lat,lng});
   const far=m=>m<950?Math.max(50,Math.round(m/50)*50)+' mét':vn(m/1000,1)+' cây số';
   function list(range=5000){

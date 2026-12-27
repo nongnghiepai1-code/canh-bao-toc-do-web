@@ -40,6 +40,8 @@ const PACK=(()=>{
   for(const [type,one,lanes,c] of R_.main){const g=pairs(c);add(grid.main,g,{type,one:!!one,lanes,g})}
   for(const c of R_.areas){const g=pairs(c);add(grid.areas,g,g)}
   for(const [type,lat,lng] of R_.spots||[]){const k=Math.floor(lat/C)+','+Math.floor(lng/C);(grid.spots.get(k)||grid.spots.set(k,[]).get(k)).push({type,id:'r'+lat+','+lng,lat,lng})}
+  /* trường học và chợ toàn quốc (web/schools.js) */
+  for(const [type,list] of [['school',window.SCHOOLS],['market',window.MARKETS]])for(const [lat,lng] of list||[]){const k=Math.floor(lat/C)+','+Math.floor(lng/C);(grid.spots.get(k)||grid.spots.set(k,[]).get(k)).push({type,id:type+lat+','+lng,lat,lng})}
   return(kind,p)=>{const out=new Set(),x=Math.floor(p.lat/C),y=Math.floor(p.lng/C);
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const v of grid[kind].get((x+i)+','+(y+j))||[])out.add(v);
     return[...out]};
@@ -163,23 +165,29 @@ const SPOT={
   bump:['triangle-alert','Gờ giảm tốc phía trước','Chú ý phía trước có gờ giảm tốc',0],
   toll:['triangle-alert','Trạm thu phí phía trước','Sắp tới trạm thu phí',0],
   bridge:['triangle-alert','Cầu hẹp phía trước','Phía trước có cầu hẹp, mình giảm tốc nhường xe',0],
-  school:['triangle-alert','Trường học phía trước','Chú ý khu vực trường học, mình chạy chậm thôi',120]};
+  school:['triangle-alert','Trường học phía trước','Chú ý khu vực trường học, mình chạy chậm thôi',120],
+  market:['triangle-alert','Chợ phía trước','Chú ý khu vực chợ đông người, mình chạy chậm thôi',120]};
 const spotSaid={};
 function spotAlert(){
-  if(S.speed<15||S.heading==null)return;
+  if(S.speed<10||S.heading==null)return;
   const reach=Math.max(200,Math.min(S.speed*5,450)),now=Date.now();
-  let best=null,d0=Infinity;
+  let best=null,d0=Infinity,school=null,ds=Infinity;
   for(const p of nearSpots(S)){
     const d=dist(S,p),side=SPOT[p.type][3];
     /* trường học nằm lệch bên đường nên cho góc nhìn rộng hơn */
-    if(d>reach||d<15||angle(S.heading,bearing(S,p))>(side?50:25)||d>=d0)continue;
-    best=p;d0=d;
+    const busy=p.type==='school'||p.type==='market';
+    if(d>(busy?Math.max(300,reach):reach)||d<15||angle(S.heading,bearing(S,p))>(side?50:25))continue;
+    if(busy&&d<ds){school=p;ds=d}
+    if(d<d0){best=p;d0=d}
   }
-  if(!best)return;
-  if(d0<S.nearDist){S.near={...best,heading:null};S.nearDist=d0}
-  /* một ngã tư có nhiều đèn, một trường có nhiều dãy: mỗi loại chỉ nhắc một lần trong 45 giây */
-  if(now-(spotSaid[best.id]||0)<120000||now-(spotSaid[best.type]||0)<45000||S.over)return;
-  spotSaid[best.id]=spotSaid[best.type]=now;speak(d0>=80?`Còn khoảng ${Math.round(d0/50)*50} mét. ${SPOT[best.type][2]}`:SPOT[best.type][2]);
+  /* trường học và chợ được ưu tiên: không để đèn hay gờ gần hơn che mất, đang vượt tốc càng phải nhắc */
+  if(school&&(S.near?.type!=='camera'||ds<S.nearDist)){S.near={...school,heading:null};S.nearDist=ds}
+  else if(best&&d0<S.nearDist){S.near={...best,heading:null};S.nearDist=d0}
+  const due=p=>p&&now-(spotSaid[p.id]||0)>=120000&&now-(spotSaid[p.type]||0)>=45000;
+  const say=due(school)?school:!S.over&&due(best)?best:null;
+  if(!say)return;
+  const d=say===school?ds:d0;
+  spotSaid[say.id]=spotSaid[say.type]=now;speak(d>=80?`Còn khoảng ${Math.round(d/50)*50} mét. ${SPOT[say.type][2]}`:SPOT[say.type][2]);
 }
 const nearSpots=pos=>(near.spots||[]).concat(window.OFF?OFF.spots(pos):[],PACK('spots',pos));
 function inside(p,g){

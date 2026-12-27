@@ -186,6 +186,17 @@
   }
 
   /* ================= bảng chọn ================= */
+  function wrongList(){
+    const list=load('thang_report_v1',[]);
+    const line=r=>`${new Date(r.at).toLocaleString('vi-VN')} | ${r.lat},${r.lng} | hướng ${r.heading??'?'} | chạy ${r.speed} | app báo ${r.limit??'không có'}${r.est?' (ước tính)':''}`;
+    sheet('Chỗ đã báo sai',
+      (list.length?list.map(r=>`<div style="background:#141d30;border-radius:14px;padding:12px;margin-bottom:8px;font-size:15px">${new Date(r.at).toLocaleString('vi-VN')}<br>App báo ${r.limit??'không có'}${r.est?' (ước tính)':''} · đang chạy ${r.speed}<br><a style="color:#3ee6c1" href="https://maps.google.com/?q=${+r.lat},${+r.lng}">Xem trên bản đồ</a></div>`).join('')+btn('Chép để gửi cho người sửa app','copy','',full)+btn('Xoá hết','clear','',full)
+      :'<p style="line-height:1.6">Chưa có chỗ nào. Đang lái thì nói "báo sai", hoặc chạm vào biển rồi bấm Báo sai.</p>'),
+      async a=>{
+        if(a==='copy'){const text='Chỗ báo sai Thắng GPS:\n'+list.map(line).join('\n');try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Đã chép.')}}catch(e){}}
+        else if(a==='clear'&&confirm('Xoá hết chỗ đã báo sai?')){save('thang_report_v1',[]);wrongList()}
+      });
+  }
   function menu(){
     const n=todo.filter(t=>!fixes[t.k]).length;
     sheet('Học đường và chia sẻ',
@@ -194,10 +205,11 @@
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
       +btn(`Tự mở màn tối giản ban đêm: ${S.set.night!==false?'BẬT':'TẮT'}`,'night','',full)
-      +btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)+btn('Sao lưu và khôi phục','backup','',full)
+      +btn(`Chỗ đã báo sai (${load('thang_report_v1',[]).length})`,'wrong','',full)+btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)+btn('Sao lưu và khôi phục','backup','',full)
       +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
       (a,v,box)=>{
         if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        else if(a==='wrong')wrongList();
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
         else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}

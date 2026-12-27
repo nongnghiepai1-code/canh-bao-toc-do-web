@@ -8,13 +8,14 @@ const PRO=(()=>{
   const summary=t=>`${driver()?Driver()+', c':'C'}huyến đi ${vn(t.km)} ki lô mét, ${t.over?t.over+' lần vượt tốc':'không vượt tốc lần nào'}. Điểm lái xe ${score(t)} trên 100.`;
 
   /* ---- theo dõi khi đang chạy: phanh gấp, dừng xe, lưu tạm hành trình ---- */
-  let last=null,stoppedAt=0,told=false,savedAt=0,moving=false;
+  let last=null,stoppedAt=0,told=false,savedAt=0,moving=false,closed=false;
   function fix(){
     const now=Date.now();
     if(last&&now-last.t<=2500&&last.v>=30&&last.v-S.speed>=12){
       if(S.trip&&now-(S.trip.lastBrake||0)>10000){S.trip.brake=(S.trip.brake||0)+1;S.trip.lastBrake=now;DASH.keep('phanh-gap')}
     }
     last={v:S.speed,t:now};
+    if(S.speed>=8&&closed){closed=false;if(S.trip)S.trip.start=now} /* lăn bánh lại: chuyến mới tính từ lúc này */
     if(S.speed>=8){stoppedAt=0;moving=true;told=false}else if(!stoppedAt)stoppedAt=now;
     if(S.trip&&!S.sim&&S.trip.km>.05&&now-savedAt>60000){savedAt=now;save(TKEY,[{...S.trip,end:now},...S.trips.filter(x=>x.start!==S.trip.start)].slice(0,30))}
   }
@@ -22,11 +23,25 @@ const PRO=(()=>{
     if(!S.running||S.sim||!stoppedAt||!S.trip)return;
     const idle=Date.now()-stoppedAt;
     if(idle>5*60000&&moving&&!told&&S.trip.km>.5){told=true;moving=false;speak(summary(S.trip))}
-    /* đỗ lâu thì tắt GPS cho đỡ tốn pin */
-    if(idle>30*60000)stop();
+    /* đỗ lâu: chốt chuyến cũ nhưng vẫn canh, chạy lại là cảnh báo ngay */
+    if(idle>30*60000&&!closed){
+      closed=true;moving=false;
+      if(S.trip.km>.05){S.trips=[{...S.trip,end:stoppedAt},...S.trips.filter(x=>x.start!==S.trip.start)].slice(0,30);save(TKEY,S.trips)}
+      S.trip={start:Date.now(),km:0,max:0,over:0};
+    }
+    /* đỗ quá 3 tiếng mà không nối xe thì mới tắt GPS cho đỡ hao pin, và nói rõ */
+    if(idle>180*60000)rest();
   },10000);
+  let resting=false;
+  async function rest(){
+    if(resting)return;resting=true;
+    let inCar=false;
+    try{if(isNative)inCar=(await Capacitor.nativePromise('SpeedActivity','inCar',{}))?.value}catch(e){}
+    if(!inCar&&S.running&&S.speed<8){stop();speak('Đỗ xe lâu rồi nên em tắt định vị. Đi tiếp thì mở app lên nghen');toast('Đã tắt GPS vì đỗ quá 3 tiếng. Bấm "Bật GPS" khi đi tiếp.')}
+    resting=false;
+  }
   /* gọi khi bấm Dừng GPS */
-  function end(t){if(t&&t.km>.5&&!told)speak(summary(t));stoppedAt=0;told=false;moving=false;last=null}
+  function end(t){if(t&&t.km>.5&&!told)speak(summary(t));stoppedAt=0;told=false;moving=false;closed=false;last=null}
 
   /* ---- báo cáo tuần ---- */
   function week(from,to){

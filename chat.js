@@ -88,6 +88,8 @@
   const say=text=>{const on=S.set.sound;S.set.sound=true;const done=speak(text);S.set.sound=on;return done};
   async function hear(q){
     const t=q.toLowerCase();heard=q.charAt(0).toUpperCase()+q.slice(1);
+    if(/^(em ơi )?(báo sai|sai rồi|biển sai)/.test(t)){render();return reportWrong()}
+    const said=saidLimit(t);if(said){voiceFix(said);return render()}
     /* lệnh lưu điểm như trước */
     if(/^(lưu|hết biển|xóa giới hạn|hết hạn chế)/.test(t))return command(q);
     render();

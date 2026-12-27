@@ -59,6 +59,32 @@ function roadKey(pos,heading){
   const at=p=>p[0].toFixed(4)+','+p[1].toFixed(4),g=best.w.g;
   return at(g[0])+'|'+at(g[g.length-1])+'|'+(best.fwd?1:0);
 }
+function fixLimit(key,v){
+  fixes[key]=v;save(XKEY,fixes);S.limit=v;S.fromRoad=true;S.est=false;S.hold=null;S.over=S.speed>v+S.set.tol;
+  speak(`Em nhớ rồi, đoạn này tối đa ${v}`);toast(`Đã sửa: đoạn này tối đa ${v} km/h`);render();
+}
+/* "đoạn này sáu mươi" */
+function voiceFix(v){
+  if(!S.fix){speak('Em chưa bắt được GPS nên chưa sửa được');return}
+  const key=S.heading==null?null:roadKey(S,S.heading);
+  if(key)fixLimit(key,v);else quickSave('speed',v);
+}
+const SPOKEN={'ba mươi':30,'bốn mươi':40,'năm mươi':50,'sáu mươi':60,'bảy mươi':70,'tám mươi':80,'chín mươi':90,'một trăm':100,'một trăm mười':110,'một trăm hai mươi':120,'một trăm hai':120};
+function saidLimit(text){
+  const t=text.toLowerCase().normalize('NFC').replace(/[?.!,]+/g,'').replace(/ chục/g,' mươi').trim();
+  const m=t.match(/^(?:em ơi )?(?:sửa (?:lại )?(?:biển |đoạn |khúc )?(?:này )?|(?:đoạn|khúc|biển)(?: đường)?(?: này)? )(?:(?:là|ghi|tối đa|được chạy|thành) )*(.+?)(?: cây(?: số)?| ki lô mét(?: trên giờ)?| km(?:\/h)?)?(?: nghen| nha)?$/);
+  if(!m)return null;
+  const v=/^\d+$/.test(m[1])?+m[1]:SPOKEN[m[1]];
+  return v>=30&&v<=120&&v%10===0?v:null;
+}
+/* chỗ bác tài bấm "Báo sai" để về xem lại */
+const WKEY='thang_report_v1';
+function reportWrong(){
+  if(!S.fix){toast('Chưa có sóng GPS nên chưa ghi được.');return}
+  const list=load(WKEY,[]);
+  list.unshift({at:Date.now(),lat:+S.lat.toFixed(5),lng:+S.lng.toFixed(5),heading:S.heading==null?null:Math.round(S.heading),speed:S.speed,limit:S.limit,est:!!S.est});
+  save(WKEY,list.slice(0,200));speak('Em ghi lại chỗ này rồi');toast('Đã ghi chỗ báo sai.');
+}
 function openFix(){
   if(!S.fix)return toast('Chưa có sóng GPS nên chưa sửa được.');
   /* chốt đoạn đường lúc vừa chạm, xe chạy thêm trong khi chọn cũng không lệch */
@@ -66,15 +92,15 @@ function openFix(){
   box.style.cssText='position:fixed;inset:0;z-index:99;overflow:auto;background:rgba(5,8,15,.94);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:14px;padding:20px';
   const b=(t,v,round)=>`<button data-v="${v}" style="width:${round?'29%':'90%'};height:${round?'96px':'64px'};border-radius:${round?'26px':'20px'};border:${round?'7px solid #e5352f':'0'};background:${round?'#fff':'#25314a'};color:${round?'#111':'#fff'};font:800 ${round?34:20}px inherit">${t}</button>`;
   box.innerHTML='<div style="width:100%;text-align:center;color:#fff;font-size:22px;font-weight:800">Đoạn này biển ghi bao nhiêu?</div>'
-    +[40,50,60,70,80,90,100,120].map(v=>b(v,v,true)).join('')+['nopass:Cấm vượt','endpass:Hết cấm vượt','endtown:Hết khu dân cư'].map(x=>b(x.split(':')[1],x.split(':')[0])).join('')+(key&&fixes[key]?b('Bỏ số mình đã sửa',0):'')+b('Đóng',-1);
+    +[40,50,60,70,80,90,100,120].map(v=>b(v,v,true)).join('')+['nopass:Cấm vượt','endpass:Hết cấm vượt','endtown:Hết khu dân cư'].map(x=>b(x.split(':')[1],x.split(':')[0])).join('')+b('Báo sai chỗ này, xem lại sau','wrong')+(key&&fixes[key]?b('Bỏ số mình đã sửa',0):'')+b('Đóng',-1);
   box.onclick=e=>{
-    const kind=e.target.dataset.v;if(kind&&window.PLUS?.kinds[kind]){box.remove();return PLUS.addSign(kind)}
+    const kind=e.target.dataset.v;if(kind==='wrong'){box.remove();return reportWrong()}
+    if(kind&&window.PLUS?.kinds[kind]){box.remove();return PLUS.addSign(kind)}
     const v=+(e.target.dataset.v??NaN);if(Number.isNaN(v))return;box.remove();
     if(v<0)return;
     if(!v){delete fixes[key];save(XKEY,fixes);S.limit=null;S.fromRoad=false;S.est=false;toast('Đã bỏ số sửa.');return render()}
     if(!key){quickSave('speed',v);return}
-    fixes[key]=v;save(XKEY,fixes);S.limit=v;S.fromRoad=true;S.est=false;S.hold=null;S.over=S.speed>v+S.set.tol;
-    speak(`Em nhớ rồi, đoạn này tối đa ${v}`);toast(`Đã sửa: đoạn này tối đa ${v} km/h`);render();
+    fixLimit(key,v);
   };
   document.body.append(box);
 }

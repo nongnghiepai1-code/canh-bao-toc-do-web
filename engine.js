@@ -49,8 +49,9 @@ function quickSave(type,value){
 }
 function clearLimit(){S.limit=null;S.over=false;S.hold=null;S.fromRoad=false;S.est=false;speak('Đã hết hạn chế tốc độ');toast('Đã xóa giới hạn tốc độ');render()}
 
-let spoken={},urgentCam={},lastOver=0,lastSlope=0,lastCurve=0,lastRest=0,altRef=null,headRef=null,win=[],prev=null;
+let signTold={},signPassed={},spoken={},urgentCam={},lastOver=0,lastSlope=0,lastCurve=0,lastRest=0,hill=[],hillS=0,headRef=null,win=[],prev=null;
 /* nhắc vượt tốc theo mức độ: lố chút thì nói khẽ và thưa, lố nhiều thì gắt và dày; đang giảm ga thì im */
+let legStart=0,lastMoveAt=0;
 let overAt=0,overSpeed=0,overLevel=0;
 function nagOver(now,was){
   if(!S.over){overLevel=0;return}
@@ -80,6 +81,18 @@ function shownSpeed(){
   const v=S.ahead&&S.ahead.from===S.speed?S.ahead.v:S.speed;
   return v>0?Math.max(0,v+(S.set.match||0)):0;
 }
+/* Độ cao GPS nhảy vài mét: chỉ báo dốc khi ba chặng liền nhau cùng thấp dần (trung vị), tổng từ 24 m trong khoảng 300 m */
+function slopeAhead(){
+  const last=hill[hill.length-1];
+  if(last){const d=dist(last,S);if(d<8)return false;if(d>500){hill=[];hillS=0}else hillS+=d}
+  hill.push({lat:S.lat,lng:S.lng,alt:S.alt,s:hillS});
+  while(hill.length&&hillS-hill[0].s>400)hill.shift();
+  if(hillS-hill[0].s<380)return false;
+  const mid=(a,b)=>{const v=hill.filter(x=>hillS-x.s<=a&&hillS-x.s>b).map(x=>x.alt).sort((x,y)=>x-y);return v.length>1?v[v.length>>1]:null};
+  const top=mid(400,300),mean=mid(250,150),low=mid(100,-1);
+  if(top==null||mean==null||low==null||top-mean<8||mean-low<8||top-low<24)return false;
+  hill=[];return true;
+}
 const radius=()=>!S.set.auto?400:S.speed<50?250:S.speed<80?400:S.speed<100?600:800;
 function onFix(f){
   const now=Date.now();
@@ -94,15 +107,20 @@ function onFix(f){
   for(const p of [...S.points,...cams]){
     if(window.FB&&FB.muted(p.id))continue;
     if(S.set.dir&&S.speed>=10&&S.heading!=null&&p.heading!=null&&angle(S.heading,p.heading)>50)continue;
-    const d=dist(S,p);
+    const d=dist(S,p),sign=p.type!=='camera';
+    if(sign){
+      if(d>950)delete signTold[p.id];
+      if(d>150)delete signPassed[p.id];
+      /* tới sát biển mới đổi giới hạn */
+      if(!signPassed[p.id]&&d<=Math.max(40,S.speed*.45)){signPassed[p.id]=signTold[p.id]=true;S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}
+    }
     /* bỏ qua điểm đã nằm phía sau xe */
     if(S.speed>=10&&S.heading!=null&&d>30&&angle(S.heading,bearing(S,p))>100)continue;
     if(d<S.nearDist){S.near=p;S.nearDist=d}
     const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
     if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
-    else if(d<=(cam?Math.max(500,radius()):radius())&&now-(spoken[p.id]||0)>(cam?180000:25000)){
-      spoken[p.id]=now;window.FB&&FB.alert(p);
-      if(p.type!=='camera'){S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}
+    else if(d<=(cam?Math.max(500,radius()):radius())&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
+      spoken[p.id]=now;if(sign)signTold[p.id]=true;window.FB&&FB.alert(p);
       speak(p.type==='camera'?`Chú ý phía trước ${Math.max(50,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
     }
   }
@@ -111,9 +129,10 @@ function onFix(f){
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
   nagOver(now,was);
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
-  if(S.set.slope&&S.alt!=null){if(!altRef)altRef={lat:S.lat,lng:S.lng,alt:S.alt};else{const h=dist(altRef,S);if(h>=120){if((altRef.alt-S.alt)/h>=.08&&S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}altRef={lat:S.lat,lng:S.lng,alt:S.alt}}}}
+  if(S.set.slope&&S.alt!=null&&slopeAhead())if(S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
-  if(S.set.rest&&S.trip&&now-S.trip.start>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
+  if(S.speed>=8){if(!legStart||(lastMoveAt&&now-lastMoveAt>=900000))legStart=now;lastMoveAt=now}
+  if(S.set.rest&&S.trip&&S.speed>=8&&now-legStart>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
   window.FB&&FB.fix(!was&&S.over);
   window.PRO&&PRO.fix();
   if(window.onDrive)onDrive();
@@ -121,7 +140,7 @@ function onFix(f){
 let wake;
 const keepAwake=async()=>{try{wake=await navigator.wakeLock.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(S.running&&document.visibilityState==='visible')keepAwake()});
-function begin(){lastRaw=null;lastAt=Date.now();S.hold=null;S.running=true;S.trip={start:Date.now(),km:0,max:0,over:0};prev=null;win=[];altRef=headRef=null;keepAwake()}
+function begin(){lastRaw=null;lastAt=Date.now();S.hold=null;S.running=true;S.trip={start:Date.now(),km:0,max:0,over:0};if(lastMoveAt&&Date.now()-lastMoveAt>=900000)legStart=0;prev=null;win=[];hill=[];headRef=null;keepAwake()}
 /* nhiều máy không trả speed/heading: tính từ hai vị trí liên tiếp */
 let lastRaw=null,lastAt=0;
 function fromGps(c,t){

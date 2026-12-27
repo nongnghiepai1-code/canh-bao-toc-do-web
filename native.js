@@ -79,18 +79,17 @@
   window.renewCard=()=>{renew=true;sent='';window.CAR&&CAR()};
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renewCard()});
   if(C.getPlatform?.()==='ios')C.nativeCallback('SpeedActivity','addListener',{eventName:'car'},e=>{if(e)renewCard()});
-  /* Google Maps chiếm hết màn xe thì thẻ bị che: báo nổi khi giới hạn giảm hoặc sắp tới camera, biển */
+  /* Google Maps chiếm hết màn xe thì thẻ bị che: báo nổi khi sắp tới camera, khi giới hạn đổi, và nhắc định kỳ */
   let lastLimit=0,told='',banner=0;
   function news(a){
     if(S.set.banner===false||S.speed<10)return null;
-    const down=S.limit&&!S.est&&lastLimit&&S.limit<lastLimit,limit=S.limit;
-    if(S.limit&&!S.est)lastLimit=S.limit;
-    const fresh=a&&a.title!==told;
     if(!a)told='';
-    if(Date.now()-banner<20000||!(down||fresh))return null;
-    banner=Date.now();
-    if(fresh){told=a.title;return{title:a.title,body:`Còn ${a.d} ${a.u}${limit?` · tối đa ${limit}`:''}`}}
-    return{title:`Giới hạn còn ${limit}`,body:`Đang chạy ${shownSpeed()} km/h`};
+    const now=Date.now();if(now-banner<20000)return null;
+    const limit=S.limit,cap=limit?`tối đa ${limit}${S.est?' (ước tính)':''}`:'chưa biết giới hạn',say=(title,body)=>{banner=now;return{title,body}};
+    if(a&&a.title!==told){told=a.title;return say(a.title,`Còn ${a.d} ${a.u} · ${cap}`)}
+    if(limit&&limit!==lastLimit){lastLimit=limit;return say(`Giới hạn ${limit}${S.est?' (ước tính)':''}`,`Đang chạy ${shownSpeed()} km/h`)}
+    const every=S.set.every??60;
+    return every&&now-banner>=every*1000?say(`${shownSpeed()} km/h`,cap[0].toUpperCase()+cap.slice(1)):null;
   }
   window.CAR=()=>{
     if(!S.running){lastLimit=0;told='';if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
@@ -103,7 +102,7 @@
     if(!alert&&!fresh&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
     if(fresh){renew=false;renewed=Date.now()}
     if(over)alerted=Date.now();
-    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,...info}).catch(e=>{sent='';
+    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,silent:!over,...info}).catch(e=>{sent='';
       /* iPhone đang tắt Hoạt động trực tiếp: nói rõ ngay, đừng im lặng */
       if(!warned&&/denied/i.test(e?.message||'')&&S.speed<10){warned=true;speak('Màn hình xe đang bị tắt trong cài đặt điện thoại, mình bật lại giúp em nghen');window.PLUS&&PLUS.car()}});
   };

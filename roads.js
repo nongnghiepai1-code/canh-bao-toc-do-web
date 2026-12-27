@@ -187,7 +187,7 @@ function inside(p,g){
   for(let i=0,j=g.length-1;i<g.length;j=i++){const [a,b]=g[i],[c,d]=g[j];if((b>p.lng)!==(d>p.lng)&&p.lat<(c-a)*(p.lng-b)/(d-b)+a)hit=!hit}
   return hit;
 }
-function estimate(pos,heading){
+function estimate(pos,heading,reach=25){
   let best=null,around=0;
   const live=near.at&&dist(pos,near.at)<1200;
   const roads=live?near.roads:PACK('main',pos),areas=live?near.areas:PACK('areas',pos);
@@ -195,7 +195,7 @@ function estimate(pos,heading){
     let close=Infinity;
     for(let i=1;i<w.g.length;i++){
       const s=segment(pos,w.g[i-1],w.g[i]);close=Math.min(close,s.d);
-      if(s.d<=25&&(!best||s.d<best.d)&&(angle(heading,s.h)<=35||(!w.one&&angle(heading,(s.h+180)%360)<=35)))best={d:s.d,w};
+      if(s.d<=reach&&(!best||s.d<best.d)&&(heading==null||angle(heading,s.h)<=35||(!w.one&&angle(heading,(s.h+180)%360)<=35)))best={d:s.d,w};
     }
     if(close<=150)around++;
   }
@@ -205,10 +205,22 @@ function estimate(pos,heading){
   const town=['residential','living_street','service','unclassified','road','track'].includes(w.type)||around>=5||areas.some(g=>inside(pos,g));
   return town?(dual?60:50):(dual?90:80);
 }
+/* Đang đỗ hoặc bò chậm: chưa biết hướng, vẫn cho biết giới hạn đường sát bên (lấy chiều thấp hơn) */
+function idleLimit(){
+  if(S.limit!=null||S.hold||!S.fix)return;
+  let best=null;
+  for(const w of allWays(S))for(let i=1;i<w.g.length;i++){
+    const d=segment(S,w.g[i-1],w.g[i]).d,v=Math.min(w.f||999,w.b||999);
+    if(d<=40&&v<999&&(!best||d<best.d))best={d,v};
+  }
+  if(best){S.limit=best.v;S.fromRoad=true;S.est=false;return}
+  const e=estimate(S,null,40);
+  if(e!=null){S.limit=e;S.est=true}
+}
 function followRoad(){
   if((!Roads.center||dist(S,Roads.center)>3000)&&Date.now()-roadTry>60000&&!S.sim)loadRoads();
   loadNear();
-  if(S.speed<10||S.heading==null)return;
+  if(S.speed<10||S.heading==null)return idleLimit();
   if(S.hold&&dist(S,S.hold)<2000)return; /* biển do mình lưu được ưu tiên trong 2 km */
   if(S.hold){S.hold=null;S.limit=null}
   const key=roadKey(S,S.heading);

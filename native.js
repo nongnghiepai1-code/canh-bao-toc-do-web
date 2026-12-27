@@ -74,16 +74,36 @@
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')call('SpeedActivity','inCar').then(r=>{if(r?.value)drive()}).catch(()=>{})});
   }else window.SpeechRecognition=Plugin;
   /* thẻ tốc độ trên màn hình khoá và CarPlay: chỉ gửi khi số liệu đổi, tối đa 1 lần/giây */
-  let sent='',at=0,shown=false,alerted=0;
+  let sent='',at=0,shown=false,alerted=0,renew=true,renewed=0;
+  /* mở lại app hoặc vừa cắm xe thì dựng thẻ mới, cách nhau ít nhất 30 giây */
+  window.renewCard=()=>{renew=true;sent='';window.CAR&&CAR()};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')renewCard()});
+  if(C.getPlatform?.()==='ios')C.nativeCallback('SpeedActivity','addListener',{eventName:'car'},e=>{if(e)renewCard()});
+  /* Google Maps chiếm hết màn xe thì thẻ bị che: báo nổi khi giới hạn giảm hoặc sắp tới camera, biển */
+  let lastLimit=0,told='',banner=0;
+  function news(a){
+    if(S.set.banner===false||S.speed<10)return null;
+    const down=S.limit&&!S.est&&lastLimit&&S.limit<lastLimit,limit=S.limit;
+    if(S.limit&&!S.est)lastLimit=S.limit;
+    const fresh=a&&a.title!==told;
+    if(!a)told='';
+    if(Date.now()-banner<20000||!(down||fresh))return null;
+    banner=Date.now();
+    if(fresh){told=a.title;return{title:a.title,body:`Còn ${a.d} ${a.u}${limit?` · tối đa ${limit}`:''}`}}
+    return{title:`Giới hạn còn ${limit}`,body:`Đang chạy ${shownSpeed()} km/h`};
+  }
   window.CAR=()=>{
-    if(!S.running){if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
-    const a=alertInfo(),state={speed:shownSpeed(),limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?'Chưa có giới hạn':S.est?'Ước tính theo luật':'Đúng tốc độ'};
+    if(!S.running){lastLimit=0;told='';if(shown){shown=false;sent='';call('SpeedActivity','end').catch(()=>{})}return}
+    const a=alertInfo(),speed=shownSpeed(),state={speed:speed<3?0:speed,limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?(speed<3?'Đang đỗ':'Chưa có giới hạn'):S.est?'Ước tính theo luật':'Đúng tốc độ'};
     const key=JSON.stringify(state);
     /* đang vượt tốc: 15 giây bật thông báo nổi một lần, hiện cả khi Google Maps chiếm hết màn xe */
-    const alert=state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;
-    if(!alert&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
-    if(alert)alerted=Date.now();
-    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert}).catch(()=>{sent=''});
+    const over=state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;
+    const info=state.over?null:news(a),alert=over||!!info;
+    const fresh=renew&&document.visibilityState==='visible'&&Date.now()-renewed>30000;
+    if(!alert&&!fresh&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
+    if(fresh){renew=false;renewed=Date.now()}
+    if(over)alerted=Date.now();
+    sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,...info}).catch(()=>{sent=''});
   };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   /* chọn giọng tiếng Việt hay nhất máy đang có (bản Nâng cao nếu đã tải) */

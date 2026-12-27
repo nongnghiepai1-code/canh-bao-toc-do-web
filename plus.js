@@ -186,6 +186,23 @@
   }
 
   /* ================= bảng chọn ================= */
+  /* ================= thẻ tốc độ trên màn xe: chỉ ra đang tắc ở đâu ================= */
+  async function carCard(){
+    const row=(good,name,text)=>`<div style="background:#141d30;border-radius:18px;padding:13px;margin-bottom:9px"><b style="color:${good?'#3ee6c1':'#ffc66b'}">${good?'✓':'!'} ${name}</b><div style="color:#c3ccdd;margin-top:3px">${text}</div></div>`;
+    let s=null;if(native)try{s=await call('cardStatus')}catch(e){}
+    const live=!!s?.cards?.some(c=>c==='active'||c==='stale');
+    sheet('Màn hình xe',
+      (s?row(s.enabled,'Quyền Hoạt động trực tiếp',s.enabled?'Đang bật':'Đang tắt. Vào Cài đặt iPhone > Thắng GPS > bật Hoạt động trực tiếp')
+        +row(live,'Thẻ tốc độ',live?'iPhone đã tạo thẻ':s.error?'iPhone không cho tạo: '+String(s.error).replace(/</g,'&lt;'):S.running?'Chưa có thẻ, bấm nút bên dưới':'Bật GPS thì mới có thẻ')
+        +row(s.car,'Kết nối xe',s.car?'Đang nối CarPlay':'Chưa thấy CarPlay')
+       :row(false,'Chưa đọc được','Cần cài bản app mới qua máy Mac'))
+      +'<p style="line-height:1.6">Ba dòng đều xanh mà màn xe vẫn trống: trên màn xe vào <b>Cài đặt</b>, bật <b>Hoạt động trực tiếp</b> (Live Activities) và <b>Gợi ý trên Bảng điều khiển</b>. Thẻ nằm ở Bảng điều khiển, chỗ các ô nhỏ. Đang mở app này trên điện thoại thì màn xe có thể ẩn thẻ: bấm nút <b>Google</b> hoặc về màn hình chính. Google Maps toàn màn hình thì không có chỗ cho thẻ, chỉ hiện thông báo nổi. Xe không cho app miễn phí hiện toàn màn hình.</p>'
+      +btn(`Thông báo nổi khi giới hạn giảm, sắp tới camera: ${S.set.banner!==false?'BẬT':'TẮT'}`,'banner','',full)
+      +btn('Tạo lại thẻ trên xe','renew','',full),
+      a=>{if(a==='banner'){S.set.banner=S.set.banner===false;persist();carCard()}
+        else if(a==='renew'){if(!S.running)startGps();window.renewCard&&renewCard();toast('Đã tạo lại thẻ, Sếp xem màn xe');setTimeout(carCard,1500)}});
+  }
+
   function wrongList(){
     const list=load('thang_report_v1',[]);
     const line=r=>`${new Date(r.at).toLocaleString('vi-VN')} | ${r.lat},${r.lng} | hướng ${r.heading??'?'} | chạy ${r.speed} | app báo ${r.limit??'không có'}${r.est?' (ước tính)':''}`;
@@ -200,7 +217,7 @@
   function menu(){
     const n=todo.filter(t=>!fixes[t.k]).length;
     sheet('Học đường và chia sẻ',
-      btn(`Khớp đồng hồ xe: ${(S.set.match||0)>0?'+':''}${S.set.match||0} km/h`,'match','',full)+btn('Phía trước có gì?','ahead','',full)+btn('Kẹt xe phía trước','jam','',full)+btn('Báo va chạm','crash','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
+      btn(`Khớp đồng hồ xe: ${(S.set.match||0)>0?'+':''}${S.set.match||0} km/h`,'match','',full)+btn('Phía trước có gì?','ahead','',full)+btn('Kẹt xe phía trước','jam','',full)+btn('Báo va chạm','crash','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Màn hình xe (kiểm tra thẻ tốc độ)','car','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
@@ -208,7 +225,7 @@
       +btn(`Chỗ đã báo sai (${load('thang_report_v1',[]).length})`,'wrong','',full)+btn('Chia sẻ biển đã lưu cho bạn bè','share','',full)+btn('Nhận dữ liệu (dán nội dung đã chép)','paste','',full)+btn('Sao lưu và khôi phục','backup','',full)
       +'<p style="color:#8d9ab3;font-size:15px">Camera: gắn điện thoại nhìn thẳng ra đường, để app đang mở. Ảnh không được lưu. Dữ liệu chia sẻ có toạ độ các điểm mình đã lưu.</p>',
       (a,v,box)=>{
-        if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
+        if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='car')carCard();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='wrong')wrongList();
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}

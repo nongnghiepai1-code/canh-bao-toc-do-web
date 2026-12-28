@@ -22,7 +22,9 @@
   function watch(){
     if(S.speed<15)return;
     for(const z of zones()){
-      const {p,d}=closest(z);if(!p||d>z.r)continue;
+      let p=null,d=Infinity;
+      for(const [lat,lng] of z.p){const s=roadHit({lat,lng},60,z.r);if(s!=null&&s<d){d=s;p={lat,lng}}}
+      if(!p)continue;
       if(d<S.nearDist){S.near={type:'police',id:'police_'+z.n,...p,heading:null};S.nearDist=d}
       /* một đoạn dài chỉ nhắc một lần mỗi giờ */
       if(S.over||Date.now()-(said[z.n]||0)<3600000)continue;

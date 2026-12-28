@@ -107,15 +107,16 @@ function onFix(f){
   for(const p of [...S.points,...cams]){
     if(window.FB&&FB.muted(p.id))continue;
     if(S.set.dir&&S.speed>=10&&S.heading!=null&&p.heading!=null&&angle(S.heading,p.heading)>50)continue;
-    const d=dist(S,p),sign=p.type!=='camera';
+    let d=dist(S,p);const sign=p.type!=='camera';
     if(sign){
       if(d>950)delete signTold[p.id];
       if(d>150)delete signPassed[p.id];
       /* tới sát biển mới đổi giới hạn */
       if(!signPassed[p.id]&&d<=Math.max(40,S.speed*.45)){signPassed[p.id]=signTold[p.id]=true;S.limit=p.value;S.hold={lat:S.lat,lng:S.lng};S.fromRoad=false;S.est=false}
     }
-    /* bỏ qua điểm đã nằm phía sau xe */
-    if(S.speed>=10&&S.heading!=null&&d>30&&angle(S.heading,bearing(S,p))>100)continue;
+    /* chỉ báo điểm nằm trên đường đang chạy, ở phía trước; d là số mét dọc đường */
+    d=roadHit(p,sign?40:35,Math.max(950,radius()));
+    if(d==null)continue;
     if(d<S.nearDist){S.near=p;S.nearDist=d}
     const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
     if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}

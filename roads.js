@@ -113,7 +113,8 @@ function lookAhead(){
   if(S.speed<20||S.heading==null||S.limit==null||S.over)return;
   const now=Date.now();
   let found=null;
-  for(const m of [150,250,350]){const r=matchRoad(ahead(m),S.heading);if(r&&r.limit<S.limit){found={limit:r.limit,m};break}}
+  const path=carPath(450),at=m=>{let run=0;for(let i=1;path&&i<path.length;i++){run+=dist(path[i-1],path[i]);if(run>=m)return path[i]}return ahead(m)};
+  for(const m of [150,250,350]){const r=matchRoad(at(m),S.heading);if(r&&r.limit<S.limit){found={limit:r.limit,m};break}}
   if(found){
     soonCount=soon===found.limit?soonCount+1:1;soon=found.limit;
     if(soonCount>=2&&now-soonAt>90000){soonAt=now;speak(`Sắp tới đoạn giảm còn ${found.limit}, khoảng ${found.m} mét nữa`)}
@@ -140,7 +141,7 @@ async function loadNear(){
   nearBusy=true;nearTry=Date.now();
   const at={lat:S.lat,lng:S.lng},a=`(around:1200,${at.lat},${at.lng})`;
   try{
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};node[highway=traffic_signals]${a};node[railway=level_crossing]${a};node[traffic_calming~"^(bump|hump|table)$"]${a};node[barrier=toll_booth]${a};way[highway][bridge][lanes=1]${a};way[highway][bridge][narrow=yes]${a};nwr[amenity~"^(school|kindergarten)$"]${a};);out tags geom;`})});
+    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:AbortSignal.timeout(20000),body:new URLSearchParams({data:`[out:json][timeout:15];(way[highway~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track)(_link)?$"]${a};way[landuse=residential]${a};node[highway=traffic_signals]${a};node[railway=level_crossing]${a};node[traffic_calming~"^(bump|hump|table)$"]${a};node[barrier=toll_booth]${a};way[highway][bridge][lanes=1]${a};way[highway][bridge][narrow=yes]${a};nwr[amenity~"^(school|kindergarten)$"]${a};);out tags geom;`})});
     if(!r.ok)throw 0;
     const roads=[],areas=[],spots=[];
     for(const el of (await r.json()).elements){
@@ -151,13 +152,100 @@ async function loadNear(){
         if(lat!=null)spots.push({type:spot,id:el.type+el.id,lat,lng});
         if(spot==='bridge'&&g.length)roads.push({type:t.highway,one:t.oneway==='yes',lanes:1,g});
       }else if(!g.length)continue;
-      else if(t.highway)roads.push({type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});
+      else if(t.highway)roads.push({name:t.name||t.ref,type:t.highway.replace('_link',''),one:t.oneway==='yes',lanes:parseInt(t.lanes)||0,g});
       else areas.push(g);
     }
     near={roads,areas,spots,at};
   }catch(e){}
   nearBusy=false;
 }
+/* ---- chỉ báo điểm nằm trên chính con đường đang chạy, ở phía trước (không đo đường chim bay) ---- */
+const roadSet=pos=>near.at&&dist(pos,near.at)<1200?near.roads:PACK('main',pos).concat(allWays(pos));
+/* dò đường phía trước: bám đoạn xe đang đứng, tới ngã rẽ thì đi tiếp theo đường cùng tên hoặc thẳng nhất */
+function roadPath(pos,heading,range){
+  const roads=roadSet(pos),at=p=>({lat:p[0],lng:p[1]});
+  let cur=null;
+  for(const w of roads)for(let i=1;i<w.g.length;i++){
+    const s=segment(pos,w.g[i-1],w.g[i]);if(s.d>30)continue;
+    for(const step of w.one?[1]:[1,-1]){
+      const off=angle(heading,step>0?s.h:(s.h+180)%360),score=s.d+off*.4;
+      if(off<=45&&(!cur||score<cur.score))cur={score,w,step,i:step>0?i:i-1,a:w.g[i-1],b:w.g[i]};
+    }
+  }
+  if(!cur)return null;
+  /* chiếu vị trí xe lên đoạn đường đang chạy */
+  const kx=111320*Math.cos(pos.lat*R),ax=(cur.a[1]-pos.lng)*kx,ay=(cur.a[0]-pos.lat)*111320,dx=(cur.b[1]-pos.lng)*kx-ax,dy=(cur.b[0]-pos.lat)*111320-ay;
+  const u=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
+  const path=[at([cur.a[0]+(cur.b[0]-cur.a[0])*u,cur.a[1]+(cur.b[1]-cur.a[1])*u])],used=new Set();
+  let {w,step,i}=cur,len=0,head=heading;
+  while(w&&len<range&&path.length<600){
+    used.add(w);
+    for(;i>=0&&i<w.g.length&&len<range;i+=step){
+      const p=at(w.g[i]),last=path[path.length-1],d=dist(last,p);
+      if(d>1){head=bearing(last,p);len+=d;path.push(p)}
+    }
+    if(len>=range)break;
+    const end=path[path.length-1];
+    let next=null;
+    for(const o of roads){
+      if(used.has(o))continue;
+      for(let j=0;j<o.g.length;j++){
+        if(dist(end,at(o.g[j]))>4)continue;
+        for(const s of o.one?[1]:[1,-1]){
+          let k=j+s;while(o.g[k+s]&&dist(end,at(o.g[k]))<15)k+=s;
+          if(!o.g[k])continue;
+          const turn=angle(head,bearing(end,at(o.g[k]))),score=turn-(w.name&&o.name===w.name?30:0);
+          if(turn<=60&&(!next||score<next.score))next={score,w:o,step:s,i:j+s};
+        }
+      }
+    }
+    if(!next)break;
+    ({w,step,i}=next);
+  }
+  return path;
+}
+/* khoảng cách dọc theo đường (s) và độ lệch ngang (d) của một điểm so với đường đi */
+function onPath(path,p){
+  let best=null,run=0;
+  for(let i=1;i<path.length;i++){
+    const a=path[i-1],b=path[i],kx=111320*Math.cos(p.lat*R),ax=(a.lng-p.lng)*kx,ay=(a.lat-p.lat)*111320,dx=(b.lng-a.lng)*kx,dy=(b.lat-a.lat)*111320,len=Math.hypot(dx,dy);
+    const u=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(len*len||1))),d=Math.hypot(ax+u*dx,ay+u*dy);
+    if(!best||d<best.d)best={d,s:run+u*len};
+    run+=len;
+  }
+  return best;
+}
+let pathMemo={key:''};
+function carPath(range){
+  const key=[S.lat,S.lng,S.heading,near.at?.lat,navi?.at].join();
+  if(pathMemo.key===key&&pathMemo.range>=range)return pathMemo.path;
+  let path=null;
+  /* đang dẫn đường thì đi theo đúng tuyến đã chọn */
+  if(navi?.line?.length>1){
+    let at=-1,best=40;
+    for(let i=1;i<navi.line.length;i++){const s=segment(S,navi.line[i-1],navi.line[i]);if(s.d<best&&angle(S.heading,s.h)<=60){best=s.d;at=i}}
+    if(at>0){path=[{lat:S.lat,lng:S.lng}];let len=0;for(let i=at;i<navi.line.length&&len<range;i++){const p={lat:navi.line[i][0],lng:navi.line[i][1]};len+=dist(path[path.length-1],p);path.push(p)}}
+  }
+  path=path||roadPath(S,S.heading,range);
+  pathMemo={key,range,path};return path;
+}
+/* trả về số mét dọc đường tới điểm p; null nếu p ở sau lưng, ở đường khác hoặc chưa biết hướng.
+   tol: điểm được lệch tim đường bao nhiêu mét */
+function roadHit(p,tol,range){
+  if(S.heading==null||dist(S,p)>range+tol)return null;
+  const path=carPath(range+100);
+  if(!path||path.length<2){
+    /* bản đồ chưa có đường ở đây: chỉ nhận điểm nằm trong dải hẹp thẳng trước đầu xe */
+    const d=dist(S,p),a=angle(S.heading,bearing(S,p))*R,s=d*Math.cos(a);
+    return s>=15&&s<=range&&d*Math.sin(a)<=Math.min(tol,40)?s:null;
+  }
+  const h=onPath(path,p);
+  if(!h||h.d>tol||h.s<15||h.s>range)return null;
+  /* điểm nằm xa mặt đường (trường, chợ): nếu có đường khác sát nó hơn hẳn thì nó thuộc đường kia */
+  if(h.d>30)for(const w of roadSet(S))for(let i=1;i<w.g.length;i++)if(segment(p,w.g[i-1],w.g[i]).d<h.d-25)return null;
+  return h.s;
+}
+
 /* đèn giao thông, đường sắt, gờ giảm tốc, trạm thu phí, trường học phía trước */
 const SPOT={
   light:['traffic-cone','Đèn giao thông phía trước','Chú ý phía trước có đèn giao thông, mình chạy chậm lại',0],
@@ -173,10 +261,9 @@ function spotAlert(){
   const reach=Math.max(200,Math.min(S.speed*5,450)),now=Date.now();
   let best=null,d0=Infinity,school=null,ds=Infinity;
   for(const p of nearSpots(S)){
-    const d=dist(S,p),side=SPOT[p.type][3];
-    /* trường học nằm lệch bên đường nên cho góc nhìn rộng hơn */
     const busy=p.type==='school'||p.type==='market';
-    if(d>(busy?Math.max(300,reach):reach)||d<15||angle(S.heading,bearing(S,p))>(side?50:25))continue;
+    const d=roadHit(p,busy?80:25,busy?Math.max(300,reach):reach);
+    if(d==null)continue;
     if(busy&&d<ds){school=p;ds=d}
     if(d<d0){best=p;d0=d}
   }

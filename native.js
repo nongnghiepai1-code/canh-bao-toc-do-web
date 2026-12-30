@@ -82,7 +82,7 @@
   /* Google Maps chiếm hết màn xe thì thẻ bị che: báo nổi khi sắp tới camera, khi giới hạn đổi, và nhắc định kỳ */
   let lastLimit=0,told='',banner=0;
   function news(a){
-    if(S.set.banner===false||S.speed<10)return null;
+    if(!S.set.popup||S.speed<10)return null;
     if(!a)told='';
     const now=Date.now(),every=S.set.every??10;if(now-banner<(every&&every<20?every:20)*1000)return null;
     const limit=S.limit,cap=limit?`tối đa ${limit}${S.est?' (ước tính)':''}`:'chưa biết giới hạn',say=(title,body)=>{banner=now;return{title,body}};
@@ -97,7 +97,7 @@
     const a=alertInfo(),speed=shownSpeed(),state={speed:speed<3?0:speed,limit:S.limit||0,over:!!S.over,note:!S.fix?'Đang dò GPS':S.over?`Vượt ${S.speed-S.limit} km/h`:a?`${a.title} · ${a.d} ${a.u}`:S.limit==null?(speed<3?'Đang đỗ':'Chưa có giới hạn'):S.est?'Ước tính theo luật':'Đúng tốc độ'};
     const key=JSON.stringify(state);
     /* đang vượt tốc: 15 giây bật thông báo nổi một lần, hiện cả khi Google Maps chiếm hết màn xe */
-    const over=state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;
+    const over=!!S.set.popup&&state.over&&Date.now()-alerted>15000;if(!state.over)alerted=0;
     const info=state.over?null:news(a),alert=over||!!info;
     const fresh=renew&&document.visibilityState==='visible'&&Date.now()-renewed>30000;
     if(!alert&&!fresh&&(key===sent||(Date.now()-at<1000&&!state.over)))return;
@@ -105,7 +105,7 @@
     if(over)alerted=Date.now();
     sent=key;at=Date.now();shown=true;call('SpeedActivity','update',{...state,alert,renew:fresh,silent:!over,...info}).catch(e=>{sent='';
       /* iPhone đang tắt Hoạt động trực tiếp: nói rõ ngay, đừng im lặng */
-      if(!warned&&/denied/i.test(e?.message||'')&&S.speed<10){warned=true;speak('Màn hình xe đang bị tắt trong cài đặt điện thoại, mình bật lại giúp em nghen');window.PLUS&&PLUS.car()}});
+      if(!warned&&/denied/i.test(e?.message||'')&&S.speed<10){warned=true;speak('Màn hình xe đang bị tắt trong cài đặt điện thoại, mình bật lại giúp em');window.PLUS&&PLUS.car()}});
   };
   /* giọng đọc của hệ thống (WebView Android không có speechSynthesis) */
   /* chọn giọng tiếng Việt hay nhất máy đang có (bản Nâng cao nếu đã tải) */

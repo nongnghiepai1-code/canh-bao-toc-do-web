@@ -18,10 +18,10 @@
     if(!p)return say('Em không thấy điểm nào mình tự lưu gần đây để xoá.');
     S.points=S.points.filter(x=>x!==p);if(S.near===p)S.near=null;
     if(p.type!=='camera'){S.limit=null;S.hold=null}
-    lastSaved=null;persist();render();say(`Em xoá ${p.type==='camera'?'điểm camera':p.type==='residential'?'điểm khu dân cư':'biển '+p.value} đó rồi nghen.`);
+    lastSaved=null;persist();render();say(`Em xoá ${p.type==='camera'?'điểm camera':p.type==='residential'?'điểm khu dân cư':'biển '+p.value} đó rồi.`);
   }
   function remember(type,value){
-    if(!S.fix)return say('Chưa có sóng GPS nên em chưa ghi được. Bật GPS rồi nói lại nghen.');
+    if(!S.fix)return say('Chưa có sóng GPS nên em chưa ghi được. Bật GPS rồi nói lại.');
     const p=addPoint(type,value,S.lat,S.lng,S.speed>=10?S.heading:null);
     lastSaved={id:p.id,at:Date.now()};render();
     say(type==='camera'?`Em nhớ rồi, chỗ này có camera. Lần sau đi qua em nhắc ${me()}.`:`Em nhớ rồi, đoạn này tối đa ${value}.`);

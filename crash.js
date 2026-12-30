@@ -49,7 +49,7 @@
       +`<p id="crash-note" style="color:#8d9ab3;text-align:center">App không tự gọi. Bấm nút để gọi.</p>`;
     box.addEventListener('click',async e=>{
       const a=e.target.closest('[data-a]')?.dataset.a;
-      if(a==='ok'){close();speak('Dạ, may quá. Mình chạy cẩn thận nghen')}
+      if(a==='ok'){close();speak('Dạ, may quá. Mình chạy cẩn thận')}
       else if(a==='send'){const text=`Tôi đang ở đây, cần giúp: ${maps}`;try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);toast('Đã chép vị trí.')}}catch(_){}}
     });
     document.body.appendChild(box);

@@ -228,7 +228,7 @@ function listen(follow){
   r.onlevel=v=>{const e=$('mlevel');if(e)e.style.width=Math.round(8+v*92)+'%'};
   r.onresult=e=>{const x=e.results[e.results.length-1];heard=x[0].transcript;if(x.isFinal)answer(heard);else render()};
   r.onerror=e=>{
-    const m={'not-allowed':'Chưa được cấp quyền micro. Vào Cài đặt iPhone, Thắng GPS, bật Micro và Nhận dạng giọng nói.','no-speech':'Em chưa nghe thấy gì. Chạm micro rồi nói sau tiếng ting nghen.',network:'Mạng yếu nên em chưa nhận được giọng. Thử lại sau nghen.',busy:'Micro đang bận, có thể đang gọi điện. Thử lại nghen.'}[e.error];
+    const m={'not-allowed':'Chưa được cấp quyền micro. Vào Cài đặt iPhone, Thắng GPS, bật Micro và Nhận dạng giọng nói.','no-speech':'Em chưa nghe thấy gì. Chạm micro rồi nói sau tiếng ting.',network:'Mạng yếu nên em chưa nhận được giọng. Thử lại sau.',busy:'Micro đang bận, có thể đang gọi điện. Thử lại.'}[e.error];
     if(!m||(follow&&e.error==='no-speech'))return;toast(m);if(e.error!=='not-allowed')setTimeout(()=>speak(m),200);
   };
   r.onend=()=>{if(rec===r){rec=null;render()}};

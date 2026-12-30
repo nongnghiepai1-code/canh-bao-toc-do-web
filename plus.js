@@ -4,7 +4,7 @@
   const TODO='thang_todo_v1',SIGNS='thang_signs_v1',LOG='thang_over_v1';
   let todo=load(TODO,[]),signs=load(SIGNS,[]),log=load(LOG,[]);
   const LIMITS=[40,50,60,70,80,90,100,120];
-  const KINDS={nopass:['Cấm vượt','Khúc này cấm vượt, mình đừng vượt nghen'],endpass:['Hết cấm vượt','Hết đoạn cấm vượt'],endtown:['Hết khu dân cư','Hết khu dân cư, vẫn giữ tốc độ an toàn nghen']};
+  const KINDS={nopass:['Cấm vượt','Khúc này cấm vượt, mình đừng vượt'],endpass:['Hết cấm vượt','Hết đoạn cấm vượt'],endtown:['Hết khu dân cư','Hết khu dân cư, vẫn giữ tốc độ an toàn']};
   const btn=(text,act,value,extra='')=>`<button data-a="${act}" data-v="${value??''}" style="border:0;border-radius:18px;background:#25314a;color:#fff;font:800 18px inherit;padding:16px 10px;${extra}">${text}</button>`;
   const full='width:100%;margin-top:10px';
   /* bảng phủ toàn màn hình, nằm ngoài khung app nên không bị vẽ lại khi xe đang chạy */
@@ -36,7 +36,7 @@
     todo=[{k,lat:S.lat,lng:S.lng,at:Date.now(),shown:S.limit,seen},...todo].slice(0,40);save(TODO,todo);
   }
   function review(){
-    if(S.speed>5)return toast('Dừng xe rồi hẵng xác nhận nghen.');
+    if(S.speed>5)return toast('Dừng xe rồi hẵng xác nhận.');
     const list=todo.filter(t=>!fixes[t.k]).slice(0,15);
     const box=sheet('Đoạn đường chưa chắc giới hạn',list.length?list.map((t,i)=>`<div style="background:#141d30;border-radius:22px;padding:14px;margin-bottom:12px"><div data-name="${i}" style="font-weight:700">Đang tìm tên đường…</div>
       <div style="color:#8d9ab3;font-size:15px;margin:4px 0 10px">${new Date(t.at).toLocaleString('vi-VN')} · ${t.seen?`camera thấy biển ${t.seen}`:t.shown?`đang ước tính ${t.shown}`:'chưa có số'}</div>
@@ -142,7 +142,7 @@
   }
   function seen(v){
     if(!LIMITS.includes(v)||!S.fix)return;
-    if(v!==S.limit||S.est){remember(v);toast(`Camera thấy biển ${v}. Dừng xe rồi xác nhận nghen.`)}
+    if(v!==S.limit||S.est){remember(v);toast(`Camera thấy biển ${v}. Dừng xe rồi xác nhận.`)}
   }
   if(native)C.nativeCallback('SpeedActivity','addListener',{eventName:'sign'},e=>{if(e)seen(+e.value)});
   setInterval(camera,3000);document.addEventListener('visibilitychange',camera);
@@ -163,7 +163,7 @@
   const left=()=>expires?Math.floor((expires-Date.now())/864e5):null;
   if(native)call('expiry').then(r=>{
     expires=r?.at||null;
-    if(left()!=null&&left()<=2)setTimeout(()=>{toast(`App còn dùng được ${Math.max(0,left())} ngày. Để điện thoại gần máy Mac ở nhà để cài lại.`);speak('App sắp hết hạn, mình để điện thoại gần máy Mac ở nhà để cài lại nghen')},6000);
+    if(left()!=null&&left()<=2)setTimeout(()=>{toast(`App còn dùng được ${Math.max(0,left())} ngày. Để điện thoại gần máy Mac ở nhà để cài lại.`);speak('App sắp hết hạn, mình để điện thoại gần máy Mac ở nhà để cài lại')},6000);
   }).catch(()=>{});
   function check(){
     const row=(good,name,text)=>`<div style="background:#141d30;border-radius:18px;padding:13px;margin-bottom:9px"><b style="color:${good?'#3ee6c1':'#ffc66b'}">${good?'✓':'!'} ${name}</b><div style="color:#c3ccdd;margin-top:3px">${text}</div></div>`;
@@ -175,7 +175,7 @@
       +(native?row(d==null||d>2,'Hạn dùng',d==null?'Không đọc được':`Còn ${Math.max(0,d)} ngày, tới ${new Date(expires).toLocaleDateString('vi-VN')}`):'')
       +row(p&&p[0]>=50,'Độ chính xác chuyến gần nhất',p?`${p[0]}% thời gian có biển thật hoặc Sếp đã xác nhận, ${p[1]}% ước tính, ${p[2]}% chưa biết`:'Chạy vài phút là có số đo')
       +btn('Thử loa xe','sound','',full),
-      a=>{if(a==='sound'){const on=S.set.sound;S.set.sound=true;speak('Thử loa. Nghe rõ tiếng em trên loa xe là được rồi nghen');S.set.sound=on}});
+      a=>{if(a==='sound'){const on=S.set.sound;S.set.sound=true;speak('Thử loa. Nghe rõ tiếng em trên loa xe là được rồi');S.set.sound=on}});
   }
 
   /* đồng hồ xe thường chỉ cao hơn tốc độ GPS vài cây số: cho người lái tự chỉnh số hiển thị */
@@ -197,13 +197,13 @@
         +row(s.car,'Kết nối xe',s.car?'Đang nối CarPlay':'Chưa thấy CarPlay')
        :row(false,'Chưa đọc được','Cần cài bản app mới qua máy Mac'))
       +'<p style="line-height:1.6">Ba dòng đều xanh mà màn xe vẫn trống: trên màn xe vào <b>Cài đặt</b>, bật <b>Hoạt động trực tiếp</b> (Live Activities) và <b>Gợi ý trên Bảng điều khiển</b>. Thẻ nằm ở Bảng điều khiển, chỗ các ô nhỏ. Muốn thấy liên tục cùng bản đồ: bấm <b>ô vuông góc dưới bên trái</b> màn xe để về Bảng điều khiển. Google Maps toàn màn hình chỉ hiện được thông báo nổi vài giây. Xe không cho app miễn phí hiện toàn màn hình.</p>'
-      +btn(`Thông báo nổi khi giới hạn đổi, sắp tới camera: ${S.set.banner!==false?'BẬT':'TẮT'}`,'banner','',full)
-      +(S.set.banner!==false?btn(`Nhắc tốc độ trên màn xe: ${(S.set.every??10)?`mỗi ${S.set.every??10} giây`:'TẮT'}`,'every','',full):'')
+      +btn(`Thông báo nổi (sẽ bung khung to trên đầu màn hình điện thoại): ${S.set.popup?'BẬT':'TẮT'}`,'banner','',full)
+      +(S.set.popup?btn(`Nhắc tốc độ trên màn xe: ${(S.set.every??10)?`mỗi ${S.set.every??10} giây`:'TẮT'}`,'every','',full):'')
       +btn('Thử thông báo nổi (sau 8 giây)','test','',full)+btn('Tạo lại thẻ trên xe','renew','',full),
       a=>{if(a==='settings')call('openSettings').catch(()=>toast('Vào Cài đặt iPhone > Thắng GPS > bật Hoạt động trực tiếp'));
         else if(a==='test'){if(!S.running)startGps();window.testBanner&&testBanner();toast('Mở Google Maps trên màn xe, 8 giây nữa thông báo nổi lên')}
         else if(a==='every'){const e=S.set.every??10;S.set.every=e===10?30:e===30?60:e===60?0:10;persist();carCard()}
-        else if(a==='banner'){S.set.banner=S.set.banner===false;persist();carCard()}
+        else if(a==='banner'){S.set.popup=!S.set.popup;persist();carCard()}
         else if(a==='renew'){if(!S.running)startGps();window.renewCard&&renewCard();toast('Đã tạo lại thẻ, Sếp xem màn xe');setTimeout(carCard,1500)}});
   }
 

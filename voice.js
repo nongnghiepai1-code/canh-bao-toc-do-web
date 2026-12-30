@@ -12,10 +12,13 @@
     const done=x=>{x.resolve();};
     function start(x){
       current=x;
+      /* phải chờ câu khác đọc xong thì số mét đã cũ: trừ quãng xe chạy thêm */
+      const waited=(clock()-x.at)/1000,v=typeof S==='undefined'?0:S.speed/3.6;
+      const text=waited>1&&v>2?x.text.replace(/(\d+) mét/,(m,n)=>Math.max(20,Math.round((n-v*waited)/10)*10)+' mét'):x.text;
       let timer;
       const end=()=>{clearTimeout(timer);if(current!==x)return done(x);current=null;done(x);pump()};
-      timer=setTimeout(end,8000+x.text.length*110); /* phòng khi máy không báo đọc xong */
-      Promise.resolve(raw(x.text,x.rate,x.level===4)).then(end,end);
+      timer=setTimeout(end,8000+text.length*110); /* phòng khi máy không báo đọc xong */
+      Promise.resolve(raw(text,x.rate,x.level===4)).then(end,end);
     }
     function pump(){
       if(current)return;
@@ -29,7 +32,7 @@
     function say(text,rate,urgent){
       const [level,ttl]=rank(text,urgent);
       const same=[current,...queue].find(x=>x&&x.text===text);if(same)return same.promise;
-      const x={text,rate,level,until:clock()+ttl*1000,n:++n};
+      const x={text,rate,level,at:clock(),until:clock()+ttl*1000,n:++n};
       x.promise=new Promise(r=>x.resolve=r);
       if(level===4&&current){
         const cut=current;current=null;

@@ -22,7 +22,7 @@
   /* hỏi đúng món: "ăn phở ở đâu", "thèm bún bò" */
   const DISH=/(?:ăn|quán|tiệm|thèm|bán)\s+(phở|bún bò|bún chả|bún riêu|bún|cơm tấm|cơm gà|hủ tiếu|mì quảng|bánh mì|bánh xèo|bánh canh|lẩu|cháo|chè|nem nướng|ốc|đồ chay|hải sản|gà nướng|thịt dê)(?= |$)/;
   async function dishes(dish){
-    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại nghen.';
+    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại.';
     const within=l=>l.filter(p=>p.name.toLowerCase().includes(dish.replace('đồ ',''))&&dist(S,p)<20000).sort((a,b)=>dist(S,a)-dist(S,b));
     let list=[];
     for(const source of [()=>arc('Vietnamese Food'),()=>osm(`["amenity"~"^(restaurant|fast_food|cafe)$"]["name"~"${dish.replace('đồ ','')}",i]`)]){
@@ -43,7 +43,7 @@
     return j.elements.map(e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon,name:e.tags?.name||''})).filter(p=>p.lat!=null);
   }
   async function nearby([,tag,name,cat]){
-    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại nghen.';
+    if(!await located())return'Em chưa bắt được GPS nên chưa biết mình ở đâu. Ra chỗ thoáng rồi hỏi lại.';
     /* trạm cấp phát nội bộ của quân đội, cơ quan không bán cho dân */
     const within=l=>l.filter(p=>dist(S,p)<30000&&!/quân sự|quốc phòng|cấp phát|nội bộ/i.test(p.name)).sort((a,b)=>dist(S,a)-dist(S,b));
     let list=[],failed=0;
@@ -109,7 +109,7 @@
   async function drive(name){
     if(!S.fix)return'Bật GPS trước đã, em mới dẫn đường được.';
     const p=/^(đó|chỗ đó|đấy)$/.test(name)?place:await find(name);
-    if(!p)return/^(đó|chỗ đó|đấy)$/.test(name)?'Em chưa biết đó là đâu. Nói tên chỗ cần đến nghen.':`Em không tìm ra ${name}.`;
+    if(!p)return/^(đó|chỗ đó|đấy)$/.test(name)?'Em chưa biết đó là đâu. Nói tên chỗ cần đến.':`Em không tìm ra ${name}.`;
     tab='map';go(null);await goTo(p.to,p.name); /* goTo tự đọc bản tin chuyến */
     return'';
   }
@@ -140,10 +140,10 @@
 
   /* AI chạy ngay trên iPhone: miễn phí, không gửi câu hỏi ra ngoài */
   const call=(m,o)=>window.Capacitor?.isNativePlatform?.()?Capacitor.nativePromise('SpeedActivity',m,o||{}):Promise.reject();
-  const WHY={off:'Muốn em trả lời được câu gì cũng được thì Sếp bật Apple Intelligence trong Cài đặt của iPhone.',loading:'AI trên máy đang tải, lát nữa hỏi lại em nghen.',device:'Máy này không chạy được AI của Apple.',old:'Cập nhật iOS mới thì em mới dùng được AI trên máy.',lang:'AI trên máy chưa hiểu tiếng Việt, cập nhật iOS mới nghen.'};
+  const WHY={off:'Muốn em trả lời được câu gì cũng được thì Sếp bật Apple Intelligence trong Cài đặt của iPhone.',loading:'AI trên máy đang tải, lát nữa hỏi lại em.',device:'Máy này không chạy được AI của Apple.',old:'Cập nhật iOS mới thì em mới dùng được AI trên máy.',lang:'AI trên máy chưa hiểu tiếng Việt, cập nhật iOS mới.'};
   const log=[];
   async function device(q){
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Xưng em, gọi người lái là "${driver()||'bạn'}". Điều người lái đã dặn: ${(window.NOTES?.()||[]).slice(-10).join('; ')||'không có'}. Bây giờ là ${new Date().toLocaleString('vi-VN')}. Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||'bạn'}". Điều người lái đã dặn: ${(window.NOTES?.()||[]).slice(-10).join('; ')||'không có'}. Bây giờ là ${new Date().toLocaleString('vi-VN')}. Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
     const past=log.slice(-4).map(x=>`Hỏi: ${x[0]}\nĐáp: ${x[1]}`).join('\n');
     const {text}=await call('ai',{system,prompt:(past?past+'\n':'')+'Hỏi: '+q});
     if(text)log.push([q,text]);

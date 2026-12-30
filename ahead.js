@@ -30,8 +30,8 @@
   }
   function words(){
     const l=list();
-    if(!l)return'Chạy một đoạn cho em biết hướng đi rồi hỏi lại nghen.';
-    if(!l.length)return'Trên đường đang chạy, đoạn phía trước em không thấy điểm nào. Bản đồ có thể thiếu, mình vẫn để ý đường nghen.';
+    if(!l)return'Chạy một đoạn cho em biết hướng đi rồi hỏi lại.';
+    if(!l.length)return'Trên đường đang chạy, đoạn phía trước em không thấy điểm nào. Bản đồ có thể thiếu, mình vẫn để ý đường.';
     return'Phía trước có '+l.slice(0,4).map(x=>`${NAME[x.type]||x.type} cách ${far(x.m)}`).join(', ')+'.';
   }
   function show(){

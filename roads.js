@@ -74,7 +74,7 @@ function voiceFix(v){
 const SPOKEN={'ba mươi':30,'bốn mươi':40,'năm mươi':50,'sáu mươi':60,'bảy mươi':70,'tám mươi':80,'chín mươi':90,'một trăm':100,'một trăm mười':110,'một trăm hai mươi':120,'một trăm hai':120};
 function saidLimit(text){
   const t=text.toLowerCase().normalize('NFC').replace(/[?.!,]+/g,'').replace(/ chục/g,' mươi').trim();
-  const m=t.match(/^(?:em ơi )?(?:sửa (?:lại )?(?:biển |đoạn |khúc )?(?:này )?|(?:đoạn|khúc|biển)(?: đường)?(?: này)? )(?:(?:là|ghi|tối đa|được chạy|thành) )*(.+?)(?: cây(?: số)?| ki lô mét(?: trên giờ)?| km(?:\/h)?)?(?: nghen| nha)?$/);
+  const m=t.match(/^(?:em ơi )?(?:sửa (?:lại )?(?:biển |đoạn |khúc )?(?:này )?|(?:đoạn|khúc|biển)(?: đường)?(?: này)? )(?:(?:là|ghi|tối đa|được chạy|thành) )*(.+?)(?: cây(?: số)?| ki lô mét(?: trên giờ)?| km(?:\/h)?)?(?:| nha)?$/);
   if(!m)return null;
   const v=/^\d+$/.test(m[1])?+m[1]:SPOKEN[m[1]];
   return v>=30&&v<=120&&v%10===0?v:null;
@@ -229,6 +229,8 @@ function carPath(range){
   path=path||roadPath(S,S.heading,range);
   pathMemo={key,range,path};return path;
 }
+/* GPS chậm chừng một giây: trừ quãng xe đã chạy thêm trong lúc đó */
+const lagged=s=>Math.max(10,s-S.speed/3.6*1.2);
 /* trả về số mét dọc đường tới điểm p; null nếu p ở sau lưng, ở đường khác hoặc chưa biết hướng.
    tol: điểm được lệch tim đường bao nhiêu mét */
 function roadHit(p,tol,range){
@@ -237,13 +239,13 @@ function roadHit(p,tol,range){
   if(!path||path.length<2){
     /* bản đồ chưa có đường ở đây: chỉ nhận điểm nằm trong dải hẹp thẳng trước đầu xe */
     const d=dist(S,p),a=angle(S.heading,bearing(S,p))*R,s=d*Math.cos(a);
-    return s>=15&&s<=range&&d*Math.sin(a)<=Math.min(tol,40)?s:null;
+    return s>=15&&s<=range&&d*Math.sin(a)<=Math.min(tol,40)?lagged(s):null;
   }
   const h=onPath(path,p);
   if(!h||h.d>tol||h.s<15||h.s>range)return null;
   /* điểm nằm xa mặt đường (trường, chợ): nếu có đường khác sát nó hơn hẳn thì nó thuộc đường kia */
   if(h.d>30)for(const w of roadSet(S))for(let i=1;i<w.g.length;i++)if(segment(p,w.g[i-1],w.g[i]).d<h.d-25)return null;
-  return h.s;
+  return lagged(h.s);
 }
 
 /* đèn giao thông, đường sắt, gờ giảm tốc, trạm thu phí, trường học phía trước */
@@ -258,11 +260,12 @@ const SPOT={
 const spotSaid={};
 function spotAlert(){
   if(S.speed<10||S.heading==null)return;
-  const reach=Math.max(200,Math.min(S.speed*5,450)),now=Date.now();
+  /* báo khi còn cách chừng 12 giây chạy xe: 40 km/h khoảng 130 m, 60 km/h khoảng 200 m */
+  const reach=Math.max(100,Math.min(S.speed*3.3,250)),now=Date.now();
   let best=null,d0=Infinity,school=null,ds=Infinity;
   for(const p of nearSpots(S)){
     const busy=p.type==='school'||p.type==='market';
-    const d=roadHit(p,busy?80:25,busy?Math.max(300,reach):reach);
+    const d=roadHit(p,busy?80:25,reach);
     if(d==null)continue;
     if(busy&&d<ds){school=p;ds=d}
     if(d<d0){best=p;d0=d}
@@ -274,7 +277,7 @@ function spotAlert(){
   const say=due(school)?school:!S.over&&due(best)?best:null;
   if(!say)return;
   const d=say===school?ds:d0;
-  spotSaid[say.id]=spotSaid[say.type]=now;speak(d>=80?`Còn khoảng ${Math.round(d/50)*50} mét. ${SPOT[say.type][2]}`:SPOT[say.type][2]);
+  spotSaid[say.id]=spotSaid[say.type]=now;speak(d>=40?`Còn ${Math.round(d/10)*10} mét. ${SPOT[say.type][2]}`:SPOT[say.type][2]);
 }
 const nearSpots=pos=>(near.spots||[]).concat(window.OFF?OFF.spots(pos):[],PACK('spots',pos));
 function inside(p,g){

@@ -37,7 +37,7 @@ const PRO=(()=>{
     if(resting)return;resting=true;
     let inCar=false;
     try{if(isNative)inCar=(await Capacitor.nativePromise('SpeedActivity','inCar',{}))?.value}catch(e){}
-    if(!inCar&&S.running&&S.speed<8){stop();speak('Đỗ xe lâu rồi nên em tắt định vị. Đi tiếp thì mở app lên nghen');toast('Đã tắt GPS vì đỗ quá 3 tiếng. Bấm "Bật GPS" khi đi tiếp.')}
+    if(!inCar&&S.running&&S.speed<8){stop();speak('Đỗ xe lâu rồi nên em tắt định vị. Đi tiếp thì mở app lên');toast('Đã tắt GPS vì đỗ quá 3 tiếng. Bấm "Bật GPS" khi đi tiếp.')}
     resting=false;
   }
   /* gọi khi bấm Dừng GPS */

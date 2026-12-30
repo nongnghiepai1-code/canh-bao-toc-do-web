@@ -8,7 +8,7 @@
   /* ================= khu vực CSGT hay kiểm tra ================= */
   const PKEY='thang_police_v1';
   let mine=load(PKEY,[]);
-  SPOT.police=['shield-alert','CSGT hay kiểm tra','Khu vực phía trước cảnh sát giao thông hay kiểm tra, mình chạy đúng tốc độ nghen',0,'Theo thông tin công khai và điểm tự lưu'];
+  SPOT.police=['shield-alert','CSGT hay kiểm tra','Khu vực phía trước cảnh sát giao thông hay kiểm tra, mình chạy đúng tốc độ',0,'Theo thông tin công khai và điểm tự lưu'];
   const zones=()=>(window.POLICE||[]).concat(mine.map(m=>({n:'điểm tự lưu '+m.at,r:400,p:[[m.lat,m.lng]],h:m.h})));
   function closest(z){
     let best=null,d0=Infinity;
@@ -37,7 +37,7 @@
     if(!/chốt|công an|cảnh sát|csgt|giao thông đứng|bắn tốc độ/.test(t)||/trụ sở|đồn|phạt bao nhiêu|mức phạt/.test(t))return false;
     if(/(xóa|xoá|bỏ|hết) .*(chốt|công an|cảnh sát)|không (còn|có) (chốt|công an|cảnh sát)$/.test(t)&&!/\?/.test(t)){
       const i=mine.findIndex(m=>dist(S,m)<600);
-      if(i<0)say('Quanh đây em không có điểm nào mình tự lưu.');else{mine.splice(i,1);save(PKEY,mine);say('Em xoá điểm đó rồi nghen.')}
+      if(i<0)say('Quanh đây em không có điểm nào mình tự lưu.');else{mine.splice(i,1);save(PKEY,mine);say('Em xoá điểm đó rồi.')}
       return true;
     }
     const asking=/(không|chưa|đâu|nào|hả)(\s+(em|vậy|nghen))*$/.test(t);
@@ -49,7 +49,7 @@
     if(!S.fix){say('Bật GPS rồi em mới xem được quanh mình.');return true}
     let best=Infinity;
     for(const z of zones()){const {p,d}=closest(z);if(p&&d<best&&(d<300||S.heading==null||angle(S.heading,bearing(S,p))<70))best=d}
-    say(best<5000?`Phía trước khoảng ${best<950?Math.max(50,Math.round(best/50)*50)+' mét':vn(best/1000)+' cây số'} là khu vực công an hay kiểm tra, mình chạy đúng tốc độ nghen.`:'Em không có thông tin chốt nào gần đây. Danh sách của em rất ít, nên đừng coi là không có.');
+    say(best<5000?`Phía trước khoảng ${best<950?Math.max(50,Math.round(best/50)*50)+' mét':vn(best/1000)+' cây số'} là khu vực công an hay kiểm tra, mình chạy đúng tốc độ.`:'Em không có thông tin chốt nào gần đây. Danh sách của em rất ít, nên đừng coi là không có.');
     return true;
   }
 
@@ -79,7 +79,7 @@
   let gkey=load(GKEY,''),gstate='';
   const past=[];
   async function gemini(q){
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 3 câu ngắn, không ký hiệu, không danh sách, không rủ nhìn màn hình. Xưng em, gọi người lái là "${driver()||'bạn'}". Bây giờ là ${new Date().toLocaleString('vi-VN')}. Người lái đã dặn: ${notes.slice(-10).join('; ')||'không có'}. Không biết chắc hoặc cần tin mới thì nói thật.`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 3 câu ngắn, không ký hiệu, không danh sách, không rủ nhìn màn hình. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||'bạn'}". Bây giờ là ${new Date().toLocaleString('vi-VN')}. Người lái đã dặn: ${notes.slice(-10).join('; ')||'không có'}. Không biết chắc hoặc cần tin mới thì nói thật.`;
     const contents=[...past.slice(-6),{role:'user',parts:[{text:q}]}];
     for(const [model,search] of [['gemini-flash-latest',true],['gemini-flash-latest',false],['gemini-flash-lite-latest',false]]){
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-goog-api-key':gkey},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,...(search?{tools:[{google_search:{}}]}:{})})});
@@ -95,16 +95,16 @@
   ASK.unknown=async q=>{
     if(gkey){try{const a=await gemini(q);if(a)return a}catch(e){}}
     const a=await local_(q);
-    if(!gkey&&a.startsWith('Câu này em chưa'))return'Câu này em chưa trả lời được vì chưa có khoá Gemini. Dừng xe, bấm Lấy khoá Gemini rồi bấm Dán khoá, làm một lần thôi nghen.';
-    return a.startsWith('Câu này em chưa')&&gstate?(gstate==='limit'?'Google chưa cho khoá này dùng miễn phí, hoặc đã hết lượt hôm nay. Lát hỏi lại em nghen.':'Khoá Gemini không dùng được, mình kiểm tra lại khoá nghen.'):a;
+    if(!gkey&&a.startsWith('Câu này em chưa'))return'Câu này em chưa trả lời được vì chưa có khoá Gemini. Dừng xe, bấm Lấy khoá Gemini rồi bấm Dán khoá, làm một lần thôi.';
+    return a.startsWith('Câu này em chưa')&&gstate?(gstate==='limit'?'Google chưa cho khoá này dùng miễn phí, hoặc đã hết lượt hôm nay. Lát hỏi lại em.':'Khoá Gemini không dùng được, mình kiểm tra lại khoá.'):a;
   };
   /* mở app Claude hoặc Gemini để dùng gói đang trả: chỉ khi xe đứng yên vì phải nhìn màn hình */
   function openApp(q,t){
     const m=t.match(/^(?:mở|hỏi) (claude|clo|klot|gemini|giê mi ni|giêmini)\s*(.*)$/);
     if(!m)return false;
-    if(S.speed>5){say('Đang chạy xe thì em không mở, dừng xe rồi hẵng xem nghen.');return true}
+    if(S.speed>5){say('Đang chạy xe thì em không mở, dừng xe rồi hẵng xem.');return true}
     const claude=/claude|clo|klot/.test(m[1]),ask=q.trim().slice(q.trim().length-m[2].length);
-    say(claude?'Em mở Claude nghen.':'Em mở Gemini nghen.'+(ask?' Câu hỏi em chép sẵn, dán vô là được.':''));
+    say(claude?'Em mở Claude.':'Em mở Gemini.'+(ask?' Câu hỏi em chép sẵn, dán vô là được.':''));
     if(!claude&&ask)navigator.clipboard?.writeText(ask).catch(()=>{});
     window.open(claude?'https://claude.ai/new'+(ask?'?q='+encodeURIComponent(ask):''):'https://gemini.google.com/app','_blank');
     return true;
@@ -132,16 +132,16 @@
   ACT.gkeydel=()=>{gkey='';save(GKEY,'');toast('Đã gỡ khoá Gemini.');render()};
   async function setKey(v){
     v=(v||'').trim();
-    if(v.length<20||/\s/.test(v))return say('Cái vừa chép chưa phải khoá. Bấm lấy khoá, chép nguyên dòng khoá rồi bấm dán lại nghen.');
+    if(v.length<20||/\s/.test(v))return say('Cái vừa chép chưa phải khoá. Bấm lấy khoá, chép nguyên dòng khoá rồi bấm dán lại.');
     toast('Đang thử khoá...');
     let r;
-    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{signal:AbortSignal.timeout(15000),headers:{'x-goog-api-key':v}})}catch(e){return say('Mạng yếu nên em chưa thử được khoá, lát bấm dán lại nghen.')}
-    if(!r.ok)return say('Google không nhận khoá này, mình chép lại cho đủ nghen.');
-    gkey=v;save(GKEY,v);gstate='';render();say('Xong rồi, giờ em dùng Gemini. Hỏi em gì cũng được nghen.');
+    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{signal:AbortSignal.timeout(15000),headers:{'x-goog-api-key':v}})}catch(e){return say('Mạng yếu nên em chưa thử được khoá, lát bấm dán lại.')}
+    if(!r.ok)return say('Google không nhận khoá này, mình chép lại cho đủ.');
+    gkey=v;save(GKEY,v);gstate='';render();say('Xong rồi, giờ em dùng Gemini. Hỏi em gì cũng được.');
   }
   ACT.gkeypaste=async()=>{
     let v='';
-    try{v=await navigator.clipboard.readText()}catch(e){return toast('iPhone chưa cho dán. Kéo xuống dưới, dán vào ô Khoá Gemini nghen.')}
+    try{v=await navigator.clipboard.readText()}catch(e){return toast('iPhone chưa cho dán. Kéo xuống dưới, dán vào ô Khoá Gemini.')}
     setKey(v);
   };
   document.addEventListener('change',e=>{if(e.target.id!=='ai-key')return;const v=e.target.value;e.target.blur();setKey(v)});

@@ -26,14 +26,14 @@ const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};
 function personal(text){
   const d=driver(),you=d?S.set.pronoun:'bạn',hey=d?`${Driver()} ơi, `:'';
   let m;
-  if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi nghen, ${you} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
-  if(m=text.match(/^Chú ý phía trước (\d+) mét có camera/))return`${hey}còn ${m[1]} mét nữa có camera đó nghen, mình chạy chậm chậm thôi nè.`;
-  if(text==='Chú ý camera ngay phía trước')return`${hey}camera ngay trước mặt rồi đó nghen.`;
-  if(m=text.match(/^Chú ý biển báo tốc độ (\d+)/))return`${hey}sắp tới khúc giới hạn ${m[1]} đó nghen.`;
-  if(m=text.match(/^Sắp vào khu dân cư, tốc độ tối đa (\d+)/))return`${hey}sắp vô khu dân cư rồi, mình chạy ${m[1]} thôi nghen.`;
-  if(m=text.match(/^Bắt đầu dẫn đường đến (.+)/))return`Dạ, mình đi ${m[1]} nghen ${you}.`;
+  if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi, ${you} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
+  if(m=text.match(/^Chú ý phía trước (\d+) mét có camera/))return`${hey}còn ${m[1]} mét nữa có camera đó, mình chạy chậm chậm thôi nè.`;
+  if(text==='Chú ý camera ngay phía trước')return`${hey}camera ngay trước mặt rồi đó.`;
+  if(m=text.match(/^Chú ý biển báo tốc độ (\d+)/))return`${hey}sắp tới khúc giới hạn ${m[1]} đó.`;
+  if(m=text.match(/^Sắp vào khu dân cư, tốc độ tối đa (\d+)/))return`${hey}sắp vô khu dân cư rồi, mình chạy ${m[1]} thôi.`;
+  if(m=text.match(/^Bắt đầu dẫn đường đến (.+)/))return`Dạ, mình đi ${m[1]} ${you}.`;
   if(!d)return text;
-  if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1)+' nghen.';
+  if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1).replace(/[.!]?$/,'.');
   return text.replace(/^Bạn /,Driver()+' ');
 }
 function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
@@ -120,9 +120,9 @@ function onFix(f){
     if(d<S.nearDist){S.near=p;S.nearDist=d}
     const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
     if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
-    else if(d<=(cam?Math.max(500,radius()):radius())&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
+    else if(d<=Math.max(150,Math.min(S.speed*(cam?6:5),cam?400:300))&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
       spoken[p.id]=now;if(sign)signTold[p.id]=true;window.FB&&FB.alert(p);
-      speak(p.type==='camera'?`Chú ý phía trước ${Math.max(50,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
+      speak(p.type==='camera'?`Chú ý phía trước ${Math.max(20,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
     }
   }
   followRoad();

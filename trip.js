@@ -11,7 +11,7 @@
   const share=async(title,text)=>{try{if(navigator.share)await navigator.share({title,text});else{await navigator.clipboard.writeText(text);toast('Đã chép.')}}catch(e){}};
 
   /* ================= 6. sao lưu tự động (không kèm khoá AI hay mật khẩu) ================= */
-  const KEYS=['viet_speed_alert_points_v1','viet_speed_alert_trip_history_v1','viet_speed_settings_v2','thang_police_v1','thang_notes_v1','thang_gps_car_v1','thang_fix_v1','thang_signs_v1','thang_todo_v1','thang_over_v1','thang_quality_v1','thang_log_v1','thang_fuel_v1','thang_sos_v1','thang_report_v1'];
+  const KEYS=['viet_speed_alert_points_v1','viet_speed_alert_trip_history_v1','viet_speed_settings_v2','thang_police_v1','thang_notes_v1','thang_gps_car_v1','thang_fix_v1','thang_signs_v1','thang_todo_v1','thang_over_v1','thang_quality_v1','thang_log_v1','thang_fuel_v1','thang_sos_v1','thang_report_v1','thang_quen_v1'];
   const FILE='ThangGPS-saoluu.json';
   const snapshot=()=>{
     const data={};for(const k of KEYS){const v=localStorage.getItem(k);if(v!=null)data[k]=v}

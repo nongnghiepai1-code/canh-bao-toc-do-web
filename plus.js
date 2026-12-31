@@ -62,7 +62,7 @@
       if(Math.abs(s.lat-S.lat)>.004||Math.abs(s.lng-S.lng)>.004)continue;
       const d=dist(S,s),key=s.type+s.lat+s.lng;
       if(d>180||(s.h!=null&&S.heading!=null&&angle(S.heading,s.h)>50)||(d>30&&S.heading!=null&&angle(S.heading,bearing(S,s))>70))continue;
-      if(Date.now()-(said[key]||0)>300000){said[key]=Date.now();speak(KINDS[s.type][1])}
+      if(Date.now()-(said[key]||0)>300000){said[key]=Date.now();if(!window.QUEN?.quiet(s.type,s))speak(KINDS[s.type][1])}
     }
   }
 
@@ -223,6 +223,7 @@
     sheet('Học đường và chia sẻ',
       btn(`Khớp đồng hồ xe: ${(S.set.match||0)>0?'+':''}${S.set.match||0} km/h`,'match','',full)+btn('Phía trước có gì?','ahead','',full)+btn('Kẹt xe phía trước','jam','',full)+btn('Báo va chạm','crash','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Màn hình xe (kiểm tra thẻ tốc độ)','car','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
+      +btn(`Đường quen chạy đúng tốc độ thì bớt nhắc: ${S.set.quen!==false?'BẬT':'TẮT'} (đã quen ${window.QUEN?.count()||0} chỗ)`,'quen','',full)
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
       +btn(`Tự mở màn tối giản ban đêm: ${S.set.night!==false?'BẬT':'TẮT'}`,'night','',full)
@@ -231,6 +232,7 @@
       (a,v,box)=>{
         if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='car')carCard();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='wrong')wrongList();
+        else if(a==='quen'){S.set.quen=S.set.quen===false;persist();menu()}
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
         else if(a==='signcam'){S.set.signcam=!S.set.signcam;persist();camera();menu()}

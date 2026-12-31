@@ -28,7 +28,7 @@
       if(d<S.nearDist){S.near={type:'police',id:'police_'+z.n,...p,heading:null};S.nearDist=d}
       /* một đoạn dài chỉ nhắc một lần mỗi giờ */
       if(S.over||Date.now()-(said[z.n]||0)<3600000)continue;
-      said[z.n]=Date.now();speak(SPOT.police[2]);
+      said[z.n]=Date.now();if(!window.QUEN?.quiet('police',p))speak(SPOT.police[2]);
     }
   }
   const baseSpot=spotAlert;

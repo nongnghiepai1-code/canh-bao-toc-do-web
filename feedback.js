@@ -24,7 +24,7 @@ const FB=(()=>{
       /* nơi đã vượt tốc từ 2 lần trở lên: nhắc trước */
       if(S.speed>25&&S.heading!=null&&Date.now()-warned>60000){
         const hits=d.over.filter(o=>{const x=dist(S,o);return x>80&&x<250&&Date.now()-o.t>3600000&&o.h!=null&&angle(o.h,S.heading)<40&&angle(S.heading,bearing(S,o))<60});
-        if(hits.length>=2){warned=Date.now();speak('Chú ý, đoạn phía trước bạn hay chạy quá tốc độ')}
+        if(hits.length>=2){warned=Date.now();if(!window.QUEN?.quiet('habit',S,250))speak('Chú ý, đoạn phía trước bạn hay chạy quá tốc độ')}
       }
       if(++dirty>60)put();
     },

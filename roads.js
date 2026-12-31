@@ -117,13 +117,13 @@ function lookAhead(){
   for(const m of [150,250,350]){const r=matchRoad(at(m),S.heading);if(r&&r.limit<S.limit){found={limit:r.limit,m};break}}
   if(found){
     soonCount=soon===found.limit?soonCount+1:1;soon=found.limit;
-    if(soonCount>=2&&now-soonAt>90000){soonAt=now;speak(`Sắp tới đoạn giảm còn ${found.limit}, khoảng ${found.m} mét nữa`)}
+    if(soonCount>=2&&now-soonAt>90000){soonAt=now;if(!window.QUEN?.quiet('down'+found.limit,S,400))speak(`Sắp tới đoạn giảm còn ${found.limit}, khoảng ${found.m} mét nữa`)}
     return;
   }
   soon=null;soonCount=0;
   if(S.limit<=60||now-townAt<180000)return;
   const areas=near.areas.concat(PACK('areas',S)),inTown=p=>areas.some(g=>inside(p,g));
-  if(!inTown(S)&&inTown(ahead(300))){townAt=now;speak('Sắp vào khu dân cư, mình giảm tốc từ từ')}
+  if(!inTown(S)&&inTown(ahead(300))){townAt=now;if(!window.QUEN?.quiet('town',S,300))speak('Sắp vào khu dân cư, mình giảm tốc từ từ')}
 }
 function matchRoad(pos,heading){
   let best=null;
@@ -277,7 +277,7 @@ function spotAlert(){
   const say=due(school)?school:!S.over&&due(best)?best:null;
   if(!say)return;
   const d=say===school?ds:d0;
-  spotSaid[say.id]=spotSaid[say.type]=now;speak(d>=40?`Còn ${Math.round(d/10)*10} mét. ${SPOT[say.type][2]}`:SPOT[say.type][2]);
+  spotSaid[say.id]=spotSaid[say.type]=now;if(say.type==='rail'||!window.QUEN?.quiet(say.type,say))speak(d>=40?`Còn ${Math.round(d/10)*10} mét. ${SPOT[say.type][2]}`:SPOT[say.type][2]);
 }
 const nearSpots=pos=>(near.spots||[]).concat(window.OFF?OFF.spots(pos):[],PACK('spots',pos));
 function inside(p,g){

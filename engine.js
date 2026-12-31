@@ -119,10 +119,10 @@ function onFix(f){
     if(d==null)continue;
     if(d<S.nearDist){S.near=p;S.nearDist=d}
     const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
-    if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
+    if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000&&!window.QUEN?.quiet('camera',p)){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
     else if(d<=Math.max(150,Math.min(S.speed*(cam?6:5),cam?400:300))&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
       spoken[p.id]=now;if(sign)signTold[p.id]=true;window.FB&&FB.alert(p);
-      speak(p.type==='camera'?`Chú ý phía trước ${Math.max(20,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
+      if(!window.QUEN?.quiet(p.type==='camera'?'camera':'sign'+p.value,p))speak(p.type==='camera'?`Chú ý phía trước ${Math.max(20,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
     }
   }
   followRoad();
@@ -130,11 +130,12 @@ function onFix(f){
   const was=S.over;S.over=S.limit!=null&&S.speed>S.limit+S.set.tol;
   nagOver(now,was);
   if(S.trip){const t=S.trip;if(prev){const d=dist(prev,S);if(d>2&&d<500)t.km+=d/1000}prev={lat:S.lat,lng:S.lng};t.max=Math.max(t.max,S.speed);if(S.over&&!was)t.over++}
-  if(S.set.slope&&S.alt!=null&&slopeAhead())if(S.speed>=35&&now-lastSlope>60000){lastSlope=now;speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}
-  if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
+  if(S.set.slope&&S.alt!=null&&slopeAhead())if(S.speed>=35&&now-lastSlope>60000){lastSlope=now;if(!window.QUEN?.quiet('slope',S,300))speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}
+  if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;if(!window.QUEN?.quiet('curve',S,200))speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
   if(S.speed>=8){if(!legStart||(lastMoveAt&&now-lastMoveAt>=900000))legStart=now;lastMoveAt=now}
   if(S.set.rest&&S.trip&&S.speed>=8&&now-legStart>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
   window.FB&&FB.fix(!was&&S.over);
+  window.QUEN?.fix();
   window.PRO&&PRO.fix();
   if(window.onDrive)onDrive();
 }

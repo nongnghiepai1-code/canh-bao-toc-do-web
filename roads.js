@@ -117,7 +117,7 @@ function lookAhead(){
   for(const m of [150,250,350]){const r=matchRoad(at(m),S.heading);if(r&&r.limit<S.limit){found={limit:r.limit,m};break}}
   if(found){
     soonCount=soon===found.limit?soonCount+1:1;soon=found.limit;
-    if(soonCount>=2&&now-soonAt>90000){soonAt=now;if(!window.QUEN?.quiet('down'+found.limit,S,400))speak(`Sắp tới đoạn giảm còn ${found.limit}, khoảng ${found.m} mét nữa`)}
+    if(soonCount>=2&&now-soonAt>90000){soonAt=now;if(!window.QUEN?.quiet('down'+found.limit,S,400))speak(`Sắp tới đoạn giảm còn ${found.limit}. Khoảng ${found.m} mét nữa`)}
     return;
   }
   soon=null;soonCount=0;

@@ -224,6 +224,7 @@
       btn(`Khớp đồng hồ xe: ${(S.set.match||0)>0?'+':''}${S.set.match||0} km/h`,'match','',full)+btn('Phía trước có gì?','ahead','',full)+btn('Kẹt xe phía trước','jam','',full)+btn('Báo va chạm','crash','',full)+btn('Bản tin trước khi đi','brief','',full)+btn('Sổ chuyến đi và tiền dầu','book','',full)+btn('Màn hình xe (kiểm tra thẻ tốc độ)','car','',full)+btn('Kiểm tra trước chuyến đi','check','',full)+btn(`Xác nhận đoạn chưa rõ (${n})`,'review','',full)
       +btn('Chỗ hay vượt tốc','over','',full)+btn('Báo cáo tuần','week','',full)
       +btn(`Đường quen chạy đúng tốc độ thì bớt nhắc: ${S.set.quen!==false?'BẬT':'TẮT'} (đã quen ${window.QUEN?.count()||0} chỗ)`,'quen','',full)
+      +btn(`Người nói: ${window.CLIPS?.name()||''}`,'voices','',full)
       +btn(`Báo mưa, sương phía trước: ${S.set.sky!==false?'BẬT':'TẮT'}`,'sky','',full)
       +btn(`Đọc biển bằng camera (thử nghiệm): ${S.set.signcam?'BẬT':'TẮT'}`,'signcam','',full)
       +btn(`Tự mở màn tối giản ban đêm: ${S.set.night!==false?'BẬT':'TẮT'}`,'night','',full)
@@ -232,6 +233,7 @@
       (a,v,box)=>{
         if(a==='match')match();else if(a==='ahead')AHEAD.show();else if(a==='crash')CRASH.menu();else if(a==='jam')TRAFFIC.menu();else if(a==='brief')TRIP.brief();else if(a==='book')TRIP.book();else if(a==='car')carCard();else if(a==='backup')TRIP.backup();else if(a==='check')check();else if(a==='review')review();else if(a==='over')overReport();else if(a==='week'){box.remove();ACT.report()}
         else if(a==='wrong')wrongList();
+        else if(a==='voices'){box.remove();CLIPS.pick()}
         else if(a==='quen'){S.set.quen=S.set.quen===false;persist();menu()}
         else if(a==='sky'){S.set.sky=S.set.sky===false;persist();menu()}
         else if(a==='share')share();else if(a==='paste'){box.remove();paste()}
@@ -251,6 +253,6 @@
     if(S.set.night!==false&&!dismissed&&!dark&&S.speed>=25&&(h>=18||h<5)&&tab==='drive'&&!overlay&&!land&&!document.getElementById('plus-sheet'))minimal(true);
   };
   setInterval(()=>{if(dark&&!S.running)minimal(false)},2000);
-  ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;
+  ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;ACT.voices=()=>CLIPS.pick();
   window.PLUS={car:carCard,sheet,addSign,receive,seen,spots,list:()=>({todo,signs,log}),kinds:KINDS};
 })();

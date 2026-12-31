@@ -15,7 +15,7 @@ const Updater=(()=>{
     }catch(e){}
     return BASE;
   }
-  const get=async(p,base)=>{const r=await fetch(base+p+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('máy chủ trả lỗi '+r.status);return r};
+  const get=async(p,base)=>{const r=await fetch(base+p+'?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(p.startsWith('giong/')?180000:30000)});if(!r.ok)throw new Error('máy chủ trả lỗi '+r.status);return r};
   let busy=false;
   /* quiet: tự kiểm tra lúc mở app — chỉ lên tiếng khi thật sự có bản mới */
   async function run(quiet){

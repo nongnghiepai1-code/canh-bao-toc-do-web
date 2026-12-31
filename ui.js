@@ -177,7 +177,7 @@ V.settings=()=>{
    +row('navigation',652)+C('Lọc theo hướng xe',208,652,36,700)+C('Hạn chế cảnh báo nhầm',208,696,30,400,'gray')+sw('dir',660)
    +box('card soft',55,800,1097,440)+C('An toàn đường dài',96,822,45,800)+row('mountain',907)+C('Cảnh báo đổ đèo',208,926,36,700)+sw('slope',915)+ln(1008)
    +row('route',1028)+C('Cảnh báo cua gấp',208,1046,36,700)+sw('curve',1036)+ln(1128)+row('coffee',1151)+C('Nhắc nghỉ sau 2 giờ',208,1170,36,700)+sw('rest',1159)
-   +box('card soft',55,1271,1097,429)+C('Giọng nói tiếng Việt',96,1293,45,800)+row('volume-2',1376)+C('Âm thanh & giọng nói',208,1394,36,700)+sw('sound',1384)+C('Tốc độ đọc',96,1490,32,400,'gray')
+   +box('card soft',55,1271,1097,429)+C('Giọng nói tiếng Việt',96,1293,45,800)+box('btn',760,1283,350,78,'Người nói','font-size:32px','data-act="voices"')+row('volume-2',1376)+C('Âm thanh & giọng nói',208,1394,36,700)+sw('sound',1384)+C('Tốc độ đọc',96,1490,32,400,'gray')
    +`<input type="range" id="rate" class="a" min="0" max="1" step=".05" value="${s.rate}" style="--p:${s.rate*100}%;left:304px;top:1501px;width:694px">`+T(1000,1486,`<b id="rv">${vn(s.rate,2)}</b>`,'width:110px;text-align:right;font-size:33px')
    +box('btn',96,1567,570,102,I('play',48)+'Phát thử giọng nói','','data-act="test"')+C('Trò chuyện',760,1598,32,700)+`<button class="sw ${s.chat!==false?'on':''}" data-act="chat" style="left:990px;top:1584px"></button>`
    +box('card',55,1731,1097,544)+C('GPS & dữ liệu',96,1756,45,800)+C(`<span class="dot"></span>${S.fix?'Khả dụng':'Chưa có tín hiệu'}`,828,1767,32,700,S.fix?'green':'gray');

@@ -23,8 +23,8 @@ function beep(urgent){if(!S.set.sound||window.nativeSpeak)return; /* trên app: 
 const driver=()=>{const n=(S.set.name||'').trim();return n?`${S.set.pronoun} ${n}`:''};
 const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};
 /* lời nhắc ngắn, nhẹ nhàng, gọi tên tài xế */
-function personal(text){
-  const d=driver(),you=d?S.set.pronoun:'bạn',hey=d?`${Driver()} ơi, `:'';
+function personal(text,noName){
+  const d=noName?'':driver(),you=d?S.set.pronoun:'bạn',hey=d?`${Driver()} ơi, `:'';
   let m;
   if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi, ${you} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
   if(m=text.match(/^Chú ý phía trước (\d+) mét có camera/))return`${hey}còn ${m[1]} mét nữa có camera đó, mình chạy chậm chậm thôi nè.`;
@@ -36,7 +36,8 @@ function personal(text){
   if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1).replace(/[.!]?$/,'.');
   return text.replace(/^Bạn /,Driver()+' ');
 }
-function speak(text,urgent){if(!S.set.sound)return;text=personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
+function speak(text,urgent){if(!S.set.sound)return;/* giọng thu sẵn không đọc được tên riêng: câu nào có đủ bản thu thì bỏ tên, còn lại giữ như cũ */
+  const plain=personal(text,true);text=window.CLIPS?.has(plain)?plain:personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(window.CLIPS?.has(text))return window.lastSpeech=CLIPS.play(text,.5+S.set.rate);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
 
 function addPoint(type,value,lat,lng,heading){
   const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};

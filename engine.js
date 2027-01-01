@@ -121,7 +121,7 @@ function onFix(f){
     if(d<S.nearDist){S.near=p;S.nearDist=d}
     const cam=p.type==='camera',fast=S.limit!=null&&S.speed>S.limit+S.set.tol;
     if(cam&&d<=150&&S.speed>=25){if(now-(urgentCam[p.id]||0)>60000&&!window.QUEN?.quiet('camera',p)){urgentCam[p.id]=now;speak(fast?'Chú ý, đang vượt tốc, camera ngay phía trước, giảm ga':'Chú ý camera ngay phía trước',true)}}
-    else if(d<=Math.max(150,Math.min(S.speed*(cam?6:5),cam?400:300))&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
+    else if(d<=Math.max(cam?200:180,Math.min(S.speed*(cam?7:6),cam?400:350))&&(cam?now-(spoken[p.id]||0)>180000:!signTold[p.id])){
       spoken[p.id]=now;if(sign)signTold[p.id]=true;window.FB&&FB.alert(p);
       if(!window.QUEN?.quiet(p.type==='camera'?'camera':'sign'+p.value,p))speak(p.type==='camera'?`Chú ý phía trước ${Math.max(20,Math.round(d/10)*10)} mét có camera phạt nguội`:p.type==='residential'?`Sắp vào khu dân cư, tốc độ tối đa ${p.value} ki lô mét trên giờ`:`Chú ý biển báo tốc độ ${p.value} ki lô mét trên giờ phía trước`,p.type==='camera');
     }

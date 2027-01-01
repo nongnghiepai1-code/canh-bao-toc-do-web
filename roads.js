@@ -230,7 +230,7 @@ function carPath(range){
   pathMemo={key,range,path};return path;
 }
 /* GPS chậm chừng một giây: trừ quãng xe đã chạy thêm trong lúc đó */
-const lagged=s=>Math.max(10,s-S.speed/3.6*1.2);
+const lagged=s=>Math.max(10,s-S.speed/3.6*2);
 /* trả về số mét dọc đường tới điểm p; null nếu p ở sau lưng, ở đường khác hoặc chưa biết hướng.
    tol: điểm được lệch tim đường bao nhiêu mét */
 function roadHit(p,tol,range){
@@ -260,20 +260,22 @@ const SPOT={
 const spotSaid={};
 function spotAlert(){
   if(S.speed<10||S.heading==null)return;
-  /* báo khi còn cách chừng 12 giây chạy xe: 40 km/h khoảng 130 m, 60 km/h khoảng 200 m */
-  const reach=Math.max(100,Math.min(S.speed*3.3,250)),now=Date.now();
+  /* báo sớm đủ để nghe hết câu vẫn còn chừng 10 giây: 40 km/h khoảng 180 m, 60 km/h khoảng 270 m */
+  const reach=Math.max(150,Math.min(S.speed*4.5,350)),now=Date.now();
   let best=null,d0=Infinity,school=null,ds=Infinity;
   for(const p of nearSpots(S)){
     const busy=p.type==='school'||p.type==='market';
-    const d=roadHit(p,busy?80:25,reach);
+    /* điểm trường, chợ trên bản đồ là giữa khuôn viên; cổng và người qua đường có từ trước đó chừng 50 m */
+    let d=roadHit(p,busy?80:25,busy?reach+50:reach);
     if(d==null)continue;
+    if(busy)d=Math.max(10,d-50);
     if(busy&&d<ds){school=p;ds=d}
     if(d<d0){best=p;d0=d}
   }
   /* trường học và chợ được ưu tiên: không để đèn hay gờ gần hơn che mất, đang vượt tốc càng phải nhắc */
   if(school&&(S.near?.type!=='camera'||ds<S.nearDist)){S.near={...school,heading:null};S.nearDist=ds}
   else if(best&&d0<S.nearDist){S.near={...best,heading:null};S.nearDist=d0}
-  const due=p=>p&&now-(spotSaid[p.id]||0)>=120000&&now-(spotSaid[p.type]||0)>=45000;
+  const due=p=>p&&now-(spotSaid[p.id]||0)>=120000&&now-(spotSaid[p.type]||0)>=15000; /* chờ lâu thì tới sát mới nói, thành trễ */
   const say=due(school)?school:!S.over&&due(best)?best:null;
   if(!say)return;
   const d=say===school?ds:d0;

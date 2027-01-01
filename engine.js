@@ -137,6 +137,7 @@ function onFix(f){
   if(S.set.rest&&S.trip&&S.speed>=8&&now-legStart>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
   window.FB&&FB.fix(!was&&S.over);
   window.QUEN?.fix();
+  window.COMPASS?.gps();
   window.PRO&&PRO.fix();
   if(window.onDrive)onDrive();
 }

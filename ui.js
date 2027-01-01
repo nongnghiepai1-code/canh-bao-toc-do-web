@@ -34,6 +34,16 @@ function alertInfo(){
 const V={};
 /* biển viền đứt nét = giới hạn ước tính theo luật, chưa phải biển thật */
 const estSign=h=>S.est?h.replace('class="sign num','class="sign est num'):h;
+/* la bàn: đầu xe luôn ở phía trên, kim đỏ chỉ hướng Bắc. Hướng lấy từ GPS nên đứng yên thì giữ hướng cũ, vẽ mờ. */
+function compassDial(x,y,d){
+  const h=S.heading,on=h!=null&&!isNaN(h),turn=on?-h:0;
+  const mark=([t,a])=>`<g transform="rotate(${a} 100 100)"><text x="100" y="34" text-anchor="middle" font-size="26" font-weight="800" fill="${a?'#8d9ab3':'#ff4d55'}" transform="rotate(${-a-turn} 100 25)">${t}</text></g>`;
+  let ticks='';for(let a=45;a<360;a+=90)ticks+=`<rect x="98" y="14" width="4" height="14" rx="2" fill="#8d9ab3" transform="rotate(${a} 100 100)"/>`;
+  return`<svg class="a" role="img" aria-label="La bàn" style="left:${x}px;top:${y}px;opacity:${on&&S.speed>=3?1:.55}" width="${d}" height="${d}" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="#141d30" stroke="#25314a" stroke-width="6"/>`
+    +`<g transform="rotate(${turn} 100 100)">${ticks}${[['B',0],['Đ',90],['N',180],['T',270]].map(mark).join('')}`
+    +(on?'<path d="M100 44L117 100H83Z" fill="#ff4d55"/><path d="M100 156L117 100H83Z" fill="#8d9ab3"/>':'')
+    +`</g><circle cx="100" cy="100" r="9" fill="#f4f7fc"/><path d="M100 0L109 14H91Z" fill="#3ee6c1"/></svg>`;
+}
 V.drive=()=>{
   const a=alertInfo(),over=S.over,dim=over?'#e3a4a8':'#8d9ab3',accent=over?'#ff4d55':'#3ee6c1';
   const cx=603,cy=760,r=450,p=d=>[cx+r*Math.cos(d*R),cy+r*Math.sin(d*R)];
@@ -45,6 +55,7 @@ V.drive=()=>{
    +`<svg class="a" style="left:0;top:0" width="1206" height="1160"><path d="${arc(135,405)}" fill="none" stroke="${over?'#4d171d':'#1b2538'}" stroke-width="66" stroke-linecap="round"/><path d="${arc(135,end)}" fill="none" stroke="${accent}" stroke-width="66" stroke-linecap="round"/></svg>`
    +T(203,520,`<b class="num">${shownSpeed()}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
+   +compassDial(62,1128,246)
    +estSign(sign(453,1045,300,S.limit,130))
    +'<button class="a" data-act="fixlimit" aria-label="Sửa giới hạn tốc độ" style="left:453px;top:1045px;width:300px;height:300px;border:0;border-radius:50%;background:transparent"></button>'
    +(window.FUEL?FUEL.corner():'')+(window.GOLD?GOLD.corner():'');

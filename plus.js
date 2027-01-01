@@ -253,6 +253,6 @@
     if(S.set.night!==false&&!dismissed&&!dark&&S.speed>=25&&(h>=18||h<5)&&tab==='drive'&&!overlay&&!land&&!document.getElementById('plus-sheet'))minimal(true);
   };
   setInterval(()=>{if(dark&&!S.running)minimal(false)},2000);
-  ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;ACT.voices=()=>CLIPS.pick();
+  ACT.minimal=()=>minimal(true);ACT.plusmenu=menu;ACT.voices=()=>CLIPS.pick();ACT.steps=()=>STEPS.show();
   window.PLUS={car:carCard,sheet,addSign,receive,seen,spots,list:()=>({todo,signs,log}),kinds:KINDS};
 })();

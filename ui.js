@@ -46,6 +46,7 @@ V.drive=()=>{
    +T(203,520,`<b class="num">${shownSpeed()}</b>`,'width:800px;text-align:center;font-size:390px;line-height:420px;letter-spacing:-8px')
    +C('km/h',203,940,58,400,'num',`width:800px;text-align:center;color:${dim}`)
    +COMPASS.dial(62,1128,246)
+   +STEPS.tile(872,1122,282,258)
    +estSign(sign(453,1045,300,S.limit,130))
    +'<button class="a" data-act="fixlimit" aria-label="Sửa giới hạn tốc độ" style="left:453px;top:1045px;width:300px;height:300px;border:0;border-radius:50%;background:transparent"></button>'
    +(window.FUEL?FUEL.corner():'')+(window.GOLD?GOLD.corner():'');

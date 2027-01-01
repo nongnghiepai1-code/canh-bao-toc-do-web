@@ -430,6 +430,7 @@ const ACT={
   navend:()=>{navi=null;render()},
   /* Google Maps lo bản đồ và chỉ đường, app này chạy phía sau để cảnh báo tốc độ (thẻ trên đảo động và CarPlay) */
   gmaps:()=>{
+    window.keepUntil=Date.now()+600000; /* vừa mở chỉ đường: giữ cảnh báo trong lúc chuẩn bị chạy */
     const wait=S.running?0:900;if(!S.running)startGps();
     const url=navi?.to?`https://www.google.com/maps/dir/?api=1&destination=${navi.to.lat},${navi.to.lng}&travelmode=driving&dir_action=navigate`:'https://www.google.com/maps';
     setTimeout(()=>window.open(url,'_blank'),wait);

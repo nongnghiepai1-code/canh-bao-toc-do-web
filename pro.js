@@ -99,6 +99,23 @@ const PRO=(()=>{
     manual=false; /* rời app hơn 1 phút: coi như chuyến mới */
     if(!S.running)startGps();else window.CAR&&CAR();
   });
+  /* Rời app mà không lái xe thì ngừng định vị và gỡ thẻ trên đầu màn hình.
+     Đang nối xe, đang chạy, hoặc vừa dừng chưa tới 3 phút (đèn đỏ) thì vẫn canh. */
+  let movedAt=0,paused=false;
+  async function idleStop(){
+    if(!isNative||!S.running||S.sim||document.visibilityState==='visible')return;
+    if(Date.now()<(window.keepUntil||0)||S.speed>=8||Date.now()-movedAt<180000)return;
+    let inCar=false;
+    try{inCar=(await Capacitor.nativePromise('SpeedActivity','inCar',{}))?.value}catch(e){}
+    if(inCar||!S.running||document.visibilityState==='visible')return;
+    paused=true;stop();
+  }
+  setInterval(()=>{if(S.running&&S.speed>=8)movedAt=Date.now();idleStop()},5000);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState!=='visible')return void idleStop();
+    if(paused){paused=false;if(!S.running)startGps()}
+  });
+  if(isNative)Capacitor.nativeCallback('SpeedActivity','addListener',{eventName:'carOff'},e=>{if(e&&S.speed<8){movedAt=0;idleStop()}});
   addEventListener('load',()=>{
     if(!isNative||DEMO||!S.set.autoGps)return;
     setTimeout(()=>{if(S.running||manual)return;startGps();speak(`Chào ${driver()||you()}, chúc ${you()} đi đường an toàn`)},1500);

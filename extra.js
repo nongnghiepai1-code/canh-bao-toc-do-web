@@ -1,7 +1,7 @@
 'use strict';
 /* 4.1: nói để ghi nhớ · gói dùng khi mất sóng · bản tin trước chuyến · sổ xe. */
 (()=>{
-  const me=()=>driver()?S.set.pronoun:'bạn';
+  const me=()=>you();
   /* đọc kể cả khi đang tắt tiếng: người lái vừa hỏi bằng giọng nói */
   const say=text=>{const on=S.set.sound;S.set.sound=true;speak(text);S.set.sound=on;toast(text)};
 

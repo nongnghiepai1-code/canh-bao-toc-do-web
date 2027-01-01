@@ -30,7 +30,7 @@
   function local(q){
     const s=FB.stats(),t=q.toLowerCase();
     if(/vượt|tốc độ/.test(t))return `7 ngày qua vượt tốc ${s.over7} lần.${s.per100!=null?` Trung bình ${s.per100} lần/100 km.`:''}`;
-    if(/cảnh báo|đúng|sai/.test(t))return `Đã cảnh báo ${s.alerts} lần. Bạn đánh giá đúng ${s.correct}, sai ${s.wrong}. Đang tắt ${s.muted} điểm báo nhầm.`;
+    if(/cảnh báo|đúng|sai/.test(t))return `Đã cảnh báo ${s.alerts} lần. ${You()} đánh giá đúng ${s.correct}, sai ${s.wrong}. Đang tắt ${s.muted} điểm báo nhầm.`;
     if(/đề xuất|nâng|cải/.test(t))return '• '+FB.suggest().join('\n• ');
     return `Tổng kết: ${s.trips} chuyến, ${s.km} km, ${s.points} điểm lưu, ${s.alerts} cảnh báo, ${s.over7} lần vượt tốc trong 7 ngày.\n\n• ${FB.suggest().join('\n• ')}`;
   }
@@ -79,13 +79,13 @@
       let h=`<div class="row"><span>${esc2(me?.name||'')} · ${me?.role==='owner'?'Chủ':'Nhân viên'}</span><button class="pb" data-do="logout">Đăng xuất</button></div>`;
       if(me?.role==='owner'){
         h+='<h4>Nhân viên</h4>'+users.filter(u=>u!==me).map(u=>`<div class="row"><span>${esc2(u.name)} · ${u.role==='owner'?'Chủ':'Nhân viên'}</span><button class="pb" data-do="del" data-n="${esc2(u.name)}">Xoá</button></div>`).join('')+form('staff','Thêm nhân viên');
-        if(!window.webkit?.messageHandlers?.claude)h+=`<h4>Gắn Claude</h4><p class="note">Gói Claude trả phí không dùng được cho app điện thoại/web. Cần API key tạo tại platform.claude.com (tính tiền riêng). Khoá được mã hoá bằng mật khẩu của bạn.</p><form data-form="key"><div class="row"><input class="in" name="k" type="password" placeholder="${Auth.key()?'Đã lưu khoá. Để trống để xoá':'sk-ant-...'}" autocomplete="off"></div><div class="row"><input class="in" name="p" type="password" placeholder="Nhập lại mật khẩu của bạn" autocomplete="current-password"></div><button class="pb">Lưu khoá</button></form>`;
+        if(!window.webkit?.messageHandlers?.claude)h+=`<h4>Gắn Claude</h4><p class="note">Gói Claude trả phí không dùng được cho app điện thoại/web. Cần API key tạo tại platform.claude.com (tính tiền riêng). Khoá được mã hoá bằng mật khẩu của ${you()}.</p><form data-form="key"><div class="row"><input class="in" name="k" type="password" placeholder="${Auth.key()?'Đã lưu khoá. Để trống để xoá':'sk-ant-...'}" autocomplete="off"></div><div class="row"><input class="in" name="p" type="password" placeholder="Nhập lại mật khẩu của ${you()}" autocomplete="current-password"></div><button class="pb">Lưu khoá</button></form>`;
       }
       return h;
     }
   };
   function draw(){
-    panel.innerHTML=`<header>${[['chat','Trợ lý'],['stats','Chỉ số'],['account','Tài khoản']].map(([k,n])=>`<button data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}<button class="x" data-do="close">✕</button></header><div id="body">${VIEWS[view]()}</div>${view==='chat'?'<form id="ask" data-form="ask">'+(Ear()?`<button type="button" class="pb mic ${ear?'on':''}" data-do="mic" aria-label="Hỏi bằng giọng nói">${ear?'⏹':'🎤'}</button>`:'')+`<input class="in" name="q" placeholder="${ear?'Đang nghe, bạn nói đi...':'Hỏi trợ lý...'}" autocomplete="off"><button class="pb">Gửi</button></form>`:''}`;
+    panel.innerHTML=`<header>${[['chat','Trợ lý'],['stats','Chỉ số'],['account','Tài khoản']].map(([k,n])=>`<button data-v="${k}" class="${view===k?'on':''}">${n}</button>`).join('')}<button class="x" data-do="close">✕</button></header><div id="body">${VIEWS[view]()}</div>${view==='chat'?'<form id="ask" data-form="ask">'+(Ear()?`<button type="button" class="pb mic ${ear?'on':''}" data-do="mic" aria-label="Hỏi bằng giọng nói">${ear?'⏹':'🎤'}</button>`:'')+`<input class="in" name="q" placeholder="${ear?`Đang nghe, ${you()} nói đi...`:'Hỏi trợ lý...'}" autocomplete="off"><button class="pb">Gửi</button></form>`:''}`;
     if(view==='chat')$('body').scrollTop=1e6;
   }
   fab.onclick=()=>{panel.hidden=false;fab.hidden=true;draw()};

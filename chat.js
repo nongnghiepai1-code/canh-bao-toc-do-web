@@ -29,7 +29,7 @@
     const h=new Date().getHours(),slot=TIME.find(([a,b])=>a<b?h>=a&&h<b:h>=a||h<b);
     const pool=(slot&&Math.random()<.3?slot[2]:ANY).filter(t=>t!==last);
     last=pool[Math.floor(Math.random()*pool.length)];
-    const d=driver(),y=d||'bạn'; /* driver() đã kèm xưng hô: "anh Thắng" */
+    const d=driver(),y=d||you(); /* driver() đã kèm xưng hô: "anh Thắng" */
     let n=0;
     /* lần đầu gọi cả tên, sau đó chỉ xưng anh/chị cho tự nhiên */
     return last.replace(/\{y\}/g,()=>n++&&d?S.set.pronoun:y).replace(/(^|[.!?]\s+)(\p{Ll})/gu,(m,a,c)=>a+c.toUpperCase());
@@ -47,7 +47,7 @@
 /* Trò chuyện hai chiều bằng giọng nói: hỏi → đọc câu trả lời → nghe tiếp. Không cần nhìn màn hình. */
 (()=>{
   const log=[];
-  const me=()=>driver()?S.set.pronoun:'bạn';
+  const me=()=>you();
   const one=a=>a[Math.floor(Math.random()*a.length)];
   function camera(){
     let best=Infinity;
@@ -69,14 +69,14 @@
     if(/chuyện cười|kể chuyện|vui/.test(t))return one(['Bác tài hỏi vợ: em muốn đi đâu? Vợ nói đâu cũng được. Chạy ba tiếng vẫn chưa tới chỗ đâu cũng được.','Đi đâu mà vội mà vàng, mà vấp phải đá mà quàng phải dây. Ông bà dặn chạy chậm từ xưa rồi đó.','Cái xe nói với cái phanh: tui chạy được là nhờ biết có người cản.']);
     if(/khỏe không|sao rồi/.test(t))return`Em khoẻ re, không ăn không ngủ. Còn ${y} thấy sao rồi?`;
     if(/cảm ơn|giỏi/.test(t))return`Dạ, ${y} khen làm em vui ghê.`;
-    if(/chào|alo|em ơi/.test(t))return`Dạ, em nghe nè ${driver()||'bạn'}.`;
+    if(/chào|alo|em ơi/.test(t))return`Dạ, em nghe nè ${driver()||you()}.`;
     if(/(em|cô|bạn|mày) (tên gì|là ai)|tên (là )?gì$/.test(t))return`Em là cô bạn đồng hành trong app Thắng GPS, chuyên canh tốc độ cho ${y}.`;
     return null;
   }
   async function smart(q){
     if(!window.Auth?.key())return null;
     const data=JSON.stringify({tocDo:S.speed,gioiHan:S.limit,uocTinh:!!S.est,camera:camera(),gio:new Date().toLocaleString('vi-VN'),kmChuyenNay:S.trip?+S.trip.km.toFixed(1):0});
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 2 câu ngắn, không ký hiệu, không danh sách. Giọng Miền Tây thân thiện, lanh lợi, hài hước, Không kết câu bằng chữ "nghen". xưng em, gọi người lái là "${driver()||'bạn'}". Không rủ người lái nhìn màn hình. Không biết hoặc cần thông tin mới (thời tiết, tin tức) thì nói thật. Số liệu xe: ${data}`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 2 câu ngắn, không ký hiệu, không danh sách. Giọng Miền Tây thân thiện, lanh lợi, hài hước, Không kết câu bằng chữ "nghen". xưng em, gọi người lái là "${driver()||you()}" (chỉ dùng "${you()}", không bao giờ gọi là "bạn" nếu cách xưng hô khác). Không rủ người lái nhìn màn hình. Không biết hoặc cần thông tin mới (thời tiết, tin tức) thì nói thật. Số liệu xe: ${data}`;
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-api-key':Auth.key(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:'claude-opus-5-6',max_tokens:4000,system,messages:[...log.slice(-6),{role:'user',content:q}]})});
     const j=await r.json();

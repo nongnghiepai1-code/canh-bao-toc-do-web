@@ -2,7 +2,7 @@
 /* 4.3: trả lời câu hỏi tự do ở nút Nói. Thứ tự: số liệu thật (mạng) → Claude (nếu có khoá) → câu trả lời sẵn →
    AI trên iPhone (Apple Intelligence) → Wikipedia. Không biết thì nói không biết. */
 (()=>{
-  const me=()=>driver()?S.set.pronoun:'bạn';
+  const me=()=>you();
   const get=async(url,opt)=>{const r=await fetch(url,{signal:AbortSignal.timeout(9000),...opt});if(!r.ok)throw 0;return r.json()};
   const far=m=>m<950?`${Math.round(m/10)*10} mét`:`${vn(m/1000)} cây số`;
   const side=p=>{if(S.heading==null)return'';const d=(bearing(S,p)-S.heading+360)%360;return d<45||d>315?' phía trước':d<135?' bên phải':d>225?' bên trái':' phía sau'};
@@ -143,7 +143,7 @@
   const WHY={off:'Muốn em trả lời được câu gì cũng được thì Sếp bật Apple Intelligence trong Cài đặt của iPhone.',loading:'AI trên máy đang tải, lát nữa hỏi lại em.',device:'Máy này không chạy được AI của Apple.',old:'Cập nhật iOS mới thì em mới dùng được AI trên máy.',lang:'AI trên máy chưa hiểu tiếng Việt, cập nhật iOS mới.'};
   const log=[];
   async function device(q){
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||'bạn'}". Điều người lái đã dặn: ${(window.NOTES?.()||[]).slice(-10).join('; ')||'không có'}. Bây giờ là ${new Date().toLocaleString('vi-VN')}. Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người lái xe ở Việt Nam. Trả lời bằng tiếng Việt, tối đa 2 câu ngắn, không ký hiệu, không danh sách. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||you()}" (chỉ dùng "${you()}", không bao giờ gọi là "bạn" nếu cách xưng hô khác). Điều người lái đã dặn: ${(window.NOTES?.()||[]).slice(-10).join('; ')||'không có'}. Bây giờ là ${new Date().toLocaleString('vi-VN')}. Không biết chắc, hoặc câu hỏi cần tin mới như giá cả, tin tức, thì nói thật là em không biết. Không bịa số liệu.`;
     const past=log.slice(-4).map(x=>`Hỏi: ${x[0]}\nĐáp: ${x[1]}`).join('\n');
     const {text}=await call('ai',{system,prompt:(past?past+'\n':'')+'Hỏi: '+q});
     if(text)log.push([q,text]);

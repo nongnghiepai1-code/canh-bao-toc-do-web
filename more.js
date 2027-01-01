@@ -1,7 +1,7 @@
 'use strict';
 /* 4.6: khu vực CSGT hay kiểm tra · ghi nhớ lời dặn · tính nhẩm · sổ các câu app còn bí. */
 (()=>{
-  const me=()=>driver()?S.set.pronoun:'bạn';
+  const me=()=>you();
   const say=text=>{const on=S.set.sound;S.set.sound=true;const done=speak(text);S.set.sound=on;toast(text);return done};
   const HERE=/chỗ này|đoạn này|khúc này|ở đây|chỗ ni|đường này/;
 
@@ -79,7 +79,7 @@
   let gkey=load(GKEY,''),gstate='';
   const past=[];
   async function gemini(q){
-    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 3 câu ngắn, không ký hiệu, không danh sách, không rủ nhìn màn hình. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||'bạn'}". Bây giờ là ${new Date().toLocaleString('vi-VN')}. Người lái đã dặn: ${notes.slice(-10).join('; ')||'không có'}. Không biết chắc hoặc cần tin mới thì nói thật.`;
+    const system=`Bạn là cô bạn đồng hành nói chuyện với người đang lái xe ở Việt Nam. Câu trả lời sẽ được đọc thành tiếng: tối đa 3 câu ngắn, không ký hiệu, không danh sách, không rủ nhìn màn hình. Không kết câu bằng chữ "nghen". Xưng em, gọi người lái là "${driver()||you()}" (chỉ dùng "${you()}", không bao giờ gọi là "bạn" nếu cách xưng hô khác). Bây giờ là ${new Date().toLocaleString('vi-VN')}. Người lái đã dặn: ${notes.slice(-10).join('; ')||'không có'}. Không biết chắc hoặc cần tin mới thì nói thật.`;
     const contents=[...past.slice(-6),{role:'user',parts:[{text:q}]}];
     for(const [model,search] of [['gemini-flash-latest',true],['gemini-flash-latest',false],['gemini-flash-lite-latest',false]]){
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'content-type':'application/json','x-goog-api-key':gkey},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,...(search?{tools:[{google_search:{}}]}:{})})});

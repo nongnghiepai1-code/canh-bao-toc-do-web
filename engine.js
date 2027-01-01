@@ -23,18 +23,21 @@ function beep(urgent){if(!S.set.sound||window.nativeSpeak)return; /* trên app: 
 const driver=()=>{const n=(S.set.name||'').trim();return n?`${S.set.pronoun} ${n}`:''};
 const Driver=()=>{const d=driver();return d?d[0].toUpperCase()+d.slice(1):''};
 /* lời nhắc ngắn, nhẹ nhàng, gọi tên tài xế */
+/* một kiểu xưng hô duy nhất theo Cài đặt, kể cả khi chưa nhập tên hoặc giọng thu sẵn không đọc tên */
+const you=()=>S.set.pronoun||'anh';
+const You=()=>you()[0].toUpperCase()+you().slice(1);
 function personal(text,noName){
-  const d=noName?'':driver(),you=d?S.set.pronoun:'bạn',hey=d?`${Driver()} ơi, `:'';
+  const d=noName?'':driver(),hey=d?`${Driver()} ơi, `:'';
   let m;
-  if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi, ${you} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
+  if(m=text.match(/^Cảnh báo vượt tốc độ\. .*?(\d+) ki lô mét/))return`${hey}chạy hơi lẹ rồi, ${you()} giảm ga chút xíu nha. Tối đa ${m[1]} hà.`;
   if(m=text.match(/^Chú ý phía trước (\d+) mét có camera/))return`${hey}còn ${m[1]} mét nữa có camera đó, mình chạy chậm chậm thôi nè.`;
   if(text==='Chú ý camera ngay phía trước')return`${hey}camera ngay trước mặt rồi đó.`;
   if(m=text.match(/^Chú ý biển báo tốc độ (\d+)/))return`${hey}sắp tới khúc giới hạn ${m[1]} đó.`;
   if(m=text.match(/^Sắp vào khu dân cư, tốc độ tối đa (\d+)/))return`${hey}sắp vô khu dân cư rồi, mình chạy ${m[1]} thôi.`;
-  if(m=text.match(/^Bắt đầu dẫn đường đến (.+)/))return`Dạ, mình đi ${m[1]} ${you}.`;
+  if(m=text.match(/^Bắt đầu dẫn đường đến (.+)/))return`Dạ, mình đi ${m[1]} ${you()}.`;
   if(!d)return text;
   if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1).replace(/[.!]?$/,'.');
-  return text.replace(/^Bạn /,Driver()+' ');
+  return text.startsWith(You()+' đã ')?Driver()+text.slice(You().length):text;
 }
 function speak(text,urgent){if(!S.set.sound)return;/* giọng thu sẵn không đọc được tên riêng: câu nào có đủ bản thu thì bỏ tên, còn lại giữ như cũ */
   const plain=personal(text,true);text=window.CLIPS?.has(plain)?plain:personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(window.CLIPS?.has(text))return window.lastSpeech=CLIPS.play(text,.5+S.set.rate);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
@@ -134,7 +137,7 @@ function onFix(f){
   if(S.set.slope&&S.alt!=null&&slopeAhead())if(S.speed>=35&&now-lastSlope>60000){lastSlope=now;if(!window.QUEN?.quiet('slope',S,300))speak('Chú ý đường dốc xuống dài phía trước, nên giảm tốc và về số thấp')}
   if(S.set.curve&&S.heading!=null&&S.speed>=35){if(!headRef)headRef={h:S.heading,t:now};else{const dt=(now-headRef.t)/1000;if(dt>=1.5){if(dt<=5&&angle(S.heading,headRef.h)>=32&&now-lastCurve>30000){lastCurve=now;if(!window.QUEN?.quiet('curve',S,200))speak('Chú ý đoạn cua gấp, giữ tốc độ an toàn')}headRef={h:S.heading,t:now}}}}
   if(S.speed>=8){if(!legStart||(lastMoveAt&&now-lastMoveAt>=900000))legStart=now;lastMoveAt=now}
-  if(S.set.rest&&S.trip&&S.speed>=8&&now-legStart>=7200000&&now-lastRest>=1800000){lastRest=now;speak('Bạn đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn')}
+  if(S.set.rest&&S.trip&&S.speed>=8&&now-legStart>=7200000&&now-lastRest>=1800000){lastRest=now;speak(`${You()} đã lái xe liên tục 2 tiếng, hãy tìm chỗ dừng nghỉ để đảm bảo an toàn`)}
   window.FB&&FB.fix(!was&&S.over);
   window.QUEN?.fix();
   window.COMPASS?.gps();

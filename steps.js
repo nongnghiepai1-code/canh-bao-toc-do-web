@@ -26,6 +26,13 @@ const STEPS=(()=>{
     }catch(e){why=/denied/i.test(e?.message||'')?'denied':'none'}
     paint();
   }
+  /* số mới đẩy thẳng từ cảm biến; sang ngày mới hoặc mở lại app thì đếm lại từ 0 giờ */
+  function live(d){
+    if(!d||d.at==null)return;
+    days=[d,...days.filter(x=>x.at!==d.at)].sort((a,b)=>b.at-a.at);why='';paint();
+  }
+  let day='';
+  const watch=()=>{day=new Date().toDateString();C.nativePromise('SpeedActivity','watchSteps',{}).catch(()=>{})};
   function advice(){
     const t=today();if(!t)return why==='denied'?'Vào Cài đặt iPhone, chọn Thắng GPS, bật Chuyển động và thể chất.':'Chưa đọc được bước chân trên máy này.';
     const left=goal()-t.steps;
@@ -43,10 +50,11 @@ const STEPS=(()=>{
     draw();
   }
   if(native){
-    addEventListener('load',()=>read());
-    setInterval(()=>{if(document.visibilityState==='visible')read()},15000);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')read()});
+    C.nativeCallback('SpeedActivity','addListener',{eventName:'steps'},live);
+    addEventListener('load',()=>read().then(watch));
+    setInterval(()=>{if(document.visibilityState!=='visible')return;if(day!==new Date().toDateString())watch();read()},15000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')read().then(watch)});
   }
-  return{tile,show,read,put(list){days=list;why='';paint()}};
+  return{tile,show,read,live,put(list){days=list;why='';paint()}};
 })();
 window.STEPS=STEPS;

@@ -60,7 +60,7 @@ const PRO=(()=>{
     return[h,2000];
   };
   ACT.report=()=>go('report');ACT.reportclose=()=>go(null);
-  ACT.readreport=()=>{const a=week(Date.now()-7*864e5,Date.now()+864e5);speak(a.n?`Tuần này ${driver()||'bạn'} đi ${vn(a.km)} ki lô mét, ${a.over} lần vượt tốc, ${a.brake} lần phanh gấp. Điểm lái xe ${a.score} trên 100.`:'Tuần này chưa có chuyến nào.')};
+  ACT.readreport=()=>{const a=week(Date.now()-7*864e5,Date.now()+864e5);speak(a.n?`Tuần này ${driver()||you()} đi ${vn(a.km)} ki lô mét, ${a.over} lần vượt tốc, ${a.brake} lần phanh gấp. Điểm lái xe ${a.score} trên 100.`:'Tuần này chưa có chuyến nào.')};
 
   /* ---- giao diện sáng/tối ---- */
   function theme(){
@@ -101,7 +101,7 @@ const PRO=(()=>{
   });
   addEventListener('load',()=>{
     if(!isNative||DEMO||!S.set.autoGps)return;
-    setTimeout(()=>{if(S.running||manual)return;startGps();speak(`Chào ${driver()||'bạn'}, chúc ${S.set.pronoun==='bạn'||!driver()?'bạn':S.set.pronoun} đi đường an toàn`)},1500);
+    setTimeout(()=>{if(S.running||manual)return;startGps();speak(`Chào ${driver()||you()}, chúc ${you()} đi đường an toàn`)},1500);
   });
   return{score,fix,end,corridor,isNative,manualStop};
 })();

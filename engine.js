@@ -141,6 +141,7 @@ function onFix(f){
   window.FB&&FB.fix(!was&&S.over);
   window.QUEN?.fix();
   window.COMPASS?.gps();
+  window.CRASH?.fix();
   window.PRO&&PRO.fix();
   if(window.onDrive)onDrive();
 }

@@ -39,8 +39,10 @@ const Updater=(()=>{
       for(const [file,hash] of list){
         if(!/^[\w./-]+$/.test(file)||file.includes('..'))throw new Error('tên file không hợp lệ');
         toast('Đang tải bản '+version+' ('+(++done)+'/'+list.length+')');
-        const data=new Uint8Array(await(await get(file,base)).arrayBuffer());
-        if(b64(new Uint8Array(await crypto.subtle.digest('SHA-256',data)))!==hash)throw new Error('file tải về bị sai, thử lại sau ít phút');
+        const sum=async d=>b64(new Uint8Array(await crypto.subtle.digest('SHA-256',d)));
+        let data=await fetch(file,{cache:'no-store'}).then(async r=>r.ok?new Uint8Array(await r.arrayBuffer()):null).catch(()=>null);
+        if(!data||await sum(data)!==hash)data=new Uint8Array(await(await get(file,base)).arrayBuffer());
+        if(await sum(data)!==hash)throw new Error('file tải về bị sai, thử lại sau ít phút');
         await call('Filesystem','writeFile',{path:dir+'/'+file,directory,data:b64(data),recursive:true});
       }
       const {uri}=await call('Filesystem','getUri',{path:dir,directory});

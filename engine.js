@@ -39,8 +39,15 @@ function personal(text,noName){
   if(/^(Chú ý|Sắp |Mất |Đã |Đang )/.test(text))return hey+text[0].toLowerCase()+text.slice(1).replace(/[.!]?$/,'.');
   return text.startsWith(You()+' đã ')?Driver()+text.slice(You().length):text;
 }
+/* đã chọn phát thanh viên thì cố đọc đúng giọng đó: bỏ tên riêng, câu chỉ đường bỏ tên đường (tên đã hiện trên màn) */
+function recorded(text){
+  if(!window.CLIPS)return null;
+  const d=driver(),anon=t=>d?t.split(Driver()).join(You()).split(d).join(you()):t;
+  const short=text.match(/^(Rẽ phải|Rẽ trái|Đi thẳng|Quay đầu|Vào vòng xuyến|Đến nơi) /)?.[1]??(/^Bắt đầu dẫn đường đến /.test(text)?'Bắt đầu dẫn đường':null);
+  return[personal(text,true),anon(personal(text,true)),anon(text),short].find(t=>t&&CLIPS.has(t))??null;
+}
 function speak(text,urgent){if(!S.set.sound)return;/* giọng thu sẵn không đọc được tên riêng: câu nào có đủ bản thu thì bỏ tên, còn lại giữ như cũ */
-  const plain=personal(text,true);text=window.CLIPS?.has(plain)?plain:personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(window.CLIPS?.has(text))return window.lastSpeech=CLIPS.play(text,.5+S.set.rate);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
+  const rec=recorded(text);text=rec??personal(text);beep(urgent);if(window.nativeSpeak)return window.lastSpeech=nativeSpeak(text,.5+S.set.rate,urgent);if(window.CLIPS?.has(text))return window.lastSpeech=CLIPS.play(text,.5+S.set.rate);if(!window.speechSynthesis)return;if(urgent)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='vi-VN';u.rate=.5+S.set.rate;const v=speechSynthesis.getVoices().find(v=>/^vi/i.test(v.lang));if(v)u.voice=v;return window.lastSpeech=new Promise(done=>{u.onend=u.onerror=done;speechSynthesis.speak(u)})}
 
 function addPoint(type,value,lat,lng,heading){
   const p={id:'pt_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,value,lat,lng,heading,source:'manual',createdAt:new Date().toISOString(),demo:!!S.sim};

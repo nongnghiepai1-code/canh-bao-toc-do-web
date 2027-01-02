@@ -32,7 +32,7 @@ const CLIPS=(()=>{
   function pick(){
     PLUS.sheet('Chọn người nói',
       LIST.map(([id,n])=>`<button data-a="v" data-v="${id}" style="width:100%;margin-top:10px;border:0;border-radius:18px;background:${(S.set.voice||'')===id?'#1a73e8':'#25314a'};color:#fff;font:800 18px inherit;padding:18px">${n}</button>`).join('')
-      +'<p style="color:#8d9ab3;font-size:15px">Bấm để nghe thử. Các giọng thu sẵn đọc các câu cảnh báo, không kèm tên tài xế. Câu khác vẫn do giọng Linh đọc.</p>',
+      +'<p style="color:#8d9ab3;font-size:15px">Bấm để nghe thử. Giọng thu sẵn đọc cảnh báo, chỉ đường và trò chuyện, không kèm tên riêng và tên đường. Bản tin thời tiết, giá cả và câu trả lời hỏi đáp có số liệu đổi liên tục nên vẫn do giọng Linh đọc.</p>',
       (a,v)=>{choose(v);pick()});
   }
   /* 7.7: Sếp chọn Hoài My nũng nịu làm giọng chính; đổi một lần, sau đó ai chọn gì thì giữ nấy */
